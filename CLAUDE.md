@@ -25,7 +25,11 @@ Backend/
     Agent/history.py     pure helpers: format_history (last 6 msgs as text), reply_text, tool_text (joins all MCP chunks)
     faiss_index/         prebuilt index of the reference textbooks (committed, needed at runtime)
   tests/                 pytest suite (see below)
-Frontend/                Expo app: src/screens, src/api (axios client), src/context (Auth, Cart), src/navigation
+Frontend/                Expo app (phone + web from one codebase)
+  src/theme/             design tokens (index.js) + generated covers (covers.js)
+  src/components/        BookCard (masonry "pin"), BookCover (typographic cover), book3d/ (React Three Fiber)
+  src/screens/ api/ context/ navigation/
+  assets/models/         drop the Blender book.glb here
 Docs/                    longer write-ups (Backend.md, Frontend.md, AI_Agent.md)
 docker-compose.yml       postgres + backend + frontend(nginx)
 ```
@@ -79,6 +83,28 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
   (`PUBLIC_API_URL` in compose). `src/api/storage.js` = SecureStore on device / localStorage on web.
 - `main.py` imports the agent, so it needs the Groq/Tavily keys and the FAISS index. Tests avoid this by
   building a small app from the routers only (`tests/conftest.py`).
+
+## Frontend design system
+
+- **Look:** Pinterest-inspired. Warm paper background, ink text, one vermilion accent, big radii, soft shadows,
+  covers carry the color. Use tokens from `src/theme` (`colors`, `radius`, `space`, `type`, `shadow`, `spring`);
+  don't hardcode new hex values in screens.
+- **Covers:** books have no images; `coverFor(book)` gives a stable palette/layout/aspect ratio from the title.
+  `BookCover` draws it. The ratio drives masonry heights.
+- **Home:** masonry grid (2/3/4 columns by width, items go to the shortest column), hero with 3D book,
+  debounced search, category pills (from the unfiltered catalog), quick-add "+" on pins, floating Tutor button.
+- **Motion: Moti** (Framer-Motion-style API on Reanimated 4; it uses framer-motion internally for
+  AnimatePresence). Framer Motion itself is web-only, so don't import it directly in screens.
+  Use `transition={spring}` from the theme; stagger lists by index (capped).
+- **3D: React Three Fiber** in `components/book3d/`. `fiber.native.js` / `fiber.web.js` pick the right renderer
+  (expo-gl on phones, canvas on web); import R3F only via `./fiber`. `Book3D` = Canvas + `BookScene`.
+- **Blender model:** export glTF Binary (.glb, +Y up, <2 MB), save as `Frontend/assets/models/book.glb`, set
+  `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`. Optional
+  `TINT_MATERIAL_NAME` recolors one material to the book's cover color. `metro.config.js` already bundles .glb.
+- **Restyled so far:** Home, BookCard, BookDetail. Still old indigo style: Login, Register, Cart, Chat,
+  OrderHistory, AdminDashboard (restyle them with the theme tokens).
+- **Check the web build:** `npx expo export -p web` (same as Docker), serve `dist/`, drive with Playwright.
+  Headless Chromium needs `--use-gl=angle --use-angle=swiftshader` for WebGL.
 
 ## Conventions
 

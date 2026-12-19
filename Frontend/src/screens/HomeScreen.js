@@ -1,123 +1,273 @@
-import React, { useEffect, useState, useContext } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, SafeAreaView, TouchableOpacity } from 'react-native';
+import React, { useEffect, useMemo, useState, useContext, useCallback } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, SafeAreaView, TextInput, Pressable,
+  RefreshControl, ActivityIndicator, useWindowDimensions,
+} from 'react-native';
+import { MotiView, AnimatePresence } from 'moti';
+import { Ionicons } from '@expo/vector-icons';
 import { getBooks } from '../api/books';
 import BookCard from '../components/BookCard';
+import Book3D from '../components/book3d/Book3D';
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
+import { coverFor } from '../theme/covers';
+import { colors, radius, space, type, spring } from '../theme';
+
+const MAX_CONTENT_WIDTH = 1080;
+const GAP = 14;
+const CARD_TEXT_HEIGHT = 46; // meta row + gap under each cover, used to balance columns
+
+/** Split books into N columns, always adding to the shortest one (classic masonry). */
+function masonry(books, columns, colWidth) {
+  const cols = Array.from({ length: columns }, () => ({ height: 0, items: [] }));
+  books.forEach((book, i) => {
+    const shortest = cols.reduce((a, b) => (b.height < a.height ? b : a));
+    shortest.items.push({ book, index: i });
+    shortest.height += colWidth * coverFor(book).ratio + CARD_TEXT_HEIGHT;
+  });
+  return cols;
+}
 
 export default function HomeScreen({ navigation }) {
-  const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
   const { logout, user } = useContext(AuthContext);
-  const { cartCount } = useContext(CartContext);
+  const { cartCount, add } = useContext(CartContext);
+  const { width: screenW } = useWindowDimensions();
 
-  useEffect(() => {
-    loadBooks();
-  }, []);
+  const [books, setBooks] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [category, setCategory] = useState(null);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
-  const loadBooks = async () => {
+  const load = useCallback(async ({ search, cat } = {}) => {
     try {
-      const data = await getBooks();
+      const data = await getBooks({ search: search || undefined, category: cat || undefined, limit: 60 });
       setBooks(data);
+      setError('');
+      // Category pills come from the unfiltered catalog so they don't disappear while filtering
+      if (!search && !cat) setCategories([...new Set(data.map((b) => b.category).filter(Boolean))].sort());
     } catch (e) {
-      console.error('Error fetching books', e);
+      setError('Could not load books. Pull down to retry.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
-  const renderHeader = () => (
-    <View style={styles.header}>
-      <View>
-        <Text style={styles.greeting}>Hello, {user?.full_name || 'User'}</Text>
-        <Text style={styles.title}>Discover Books</Text>
-      </View>
-      <View style={styles.headerActions}>
-        <TouchableOpacity style={styles.cartBtn} onPress={() => navigation.navigate('Cart')}>
-          <Text style={styles.cartText}>Cart ({cartCount})</Text>
-        </TouchableOpacity>
-        {user?.is_admin && (
-          <TouchableOpacity style={styles.adminBtn} onPress={() => navigation.navigate('AdminDashboard')}>
-            <Text style={styles.adminText}>Admin</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+  // Debounced search: wait until typing pauses before hitting the API
+  useEffect(() => {
+    const t = setTimeout(() => load({ search: query.trim(), cat: category }), query ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [query, category, load]);
+
+  // Responsive Pinterest grid: more columns on wider screens
+  const contentW = Math.min(screenW, MAX_CONTENT_WIDTH) - space.lg * 2;
+  const columns = contentW >= 860 ? 4 : contentW >= 560 ? 3 : 2;
+  const colWidth = (contentW - GAP * (columns - 1)) / columns;
+  const cols = useMemo(() => masonry(books, columns, colWidth), [books, columns, colWidth]);
+  const firstName = (user?.full_name || '').split(' ')[0];
 
   return (
     <SafeAreaView style={styles.container}>
-      {renderHeader()}
-      {loading ? (
-        <ActivityIndicator size="large" color="#4f46e5" style={styles.loader} />
-      ) : (
-        <FlatList
-          data={books}
-          keyExtractor={(item) => item.id.toString()}
-          numColumns={2}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <BookCard 
-              book={item} 
-              onPress={() => navigation.navigate('BookDetail', { id: item.id })}
-            />
-          )}
-        />
-      )}
-      <TouchableOpacity 
-        style={styles.fab} 
-        onPress={() => navigation.navigate('Chat')}
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load({ search: query.trim(), cat: category }); }} />}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.fabText}>💬 AI Tutor</Text>
-      </TouchableOpacity>
+        <View style={[styles.inner, { maxWidth: MAX_CONTENT_WIDTH }]}>
+          {/* ---- top bar */}
+          <View style={styles.topBar}>
+            <Text style={styles.wordmark}>bookora<Text style={{ color: colors.accent }}>.</Text></Text>
+            <View style={styles.topActions}>
+              <IconButton icon="receipt-outline" label="Order history" onPress={() => navigation.navigate('OrderHistory')} />
+              {user?.is_admin && (
+                <IconButton icon="shield-checkmark-outline" label="Admin dashboard" onPress={() => navigation.navigate('AdminDashboard')} />
+              )}
+              <View>
+                <IconButton icon="bag-handle-outline" label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} onPress={() => navigation.navigate('Cart')} />
+                <AnimatePresence>
+                  {cartCount > 0 && (
+                    <MotiView
+                      key={cartCount}
+                      from={{ scale: 0.4, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.4, opacity: 0 }}
+                      transition={spring}
+                      style={styles.badge}
+                    >
+                      <Text style={styles.badgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+                    </MotiView>
+                  )}
+                </AnimatePresence>
+              </View>
+              <IconButton icon="log-out-outline" label="Log out" onPress={logout} />
+            </View>
+          </View>
+
+          {/* ---- hero: tutor pitch + floating 3D book */}
+          <MotiView
+            from={{ opacity: 0, translateY: 14 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={spring}
+            style={styles.hero}
+          >
+            <View style={styles.heroText}>
+              <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
+              <Text style={styles.heroTitle}>Buy the book.{'\n'}Ask the tutor.</Text>
+              <Text style={styles.heroBody}>Stuck on a chapter? Your AI tutor explains it step by step.</Text>
+              <Pressable style={styles.heroCta} onPress={() => navigation.navigate('Chat')} accessibilityRole="button">
+                <Ionicons name="sparkles" size={16} color={colors.ink} />
+                <Text style={styles.heroCtaText}>Ask the AI tutor</Text>
+              </Pressable>
+            </View>
+            {/* fixed warm palette so the book always pops against the dark hero */}
+            <Book3D color="#E9C46A" accent="#E4572E" style={styles.heroBook} />
+          </MotiView>
+
+          {/* ---- search */}
+          <View style={styles.search}>
+            <Ionicons name="search" size={18} color={colors.inkMuted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search titles or authors"
+              placeholderTextColor={colors.inkMuted}
+              style={styles.searchInput}
+              returnKeyType="search"
+              accessibilityLabel="Search books"
+            />
+            {!!query && (
+              <Pressable onPress={() => setQuery('')} accessibilityLabel="Clear search">
+                <Ionicons name="close-circle" size={18} color={colors.inkMuted} />
+              </Pressable>
+            )}
+          </View>
+
+          {/* ---- category pills */}
+          {categories.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
+              {[null, ...categories].map((c) => {
+                const active = category === c;
+                return (
+                  <Pressable key={c || 'all'} onPress={() => setCategory(c)} accessibilityRole="button" accessibilityState={{ selected: active }}>
+                    <MotiView
+                      animate={{ backgroundColor: active ? colors.ink : colors.card }}
+                      transition={{ type: 'timing', duration: 180 }}
+                      style={styles.pill}
+                    >
+                      <Text style={[styles.pillText, active && { color: '#fff' }]}>{c || 'All'}</Text>
+                    </MotiView>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {/* ---- masonry grid */}
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.accent} style={{ marginTop: 48 }} />
+          ) : error ? (
+            <Text style={styles.empty}>{error}</Text>
+          ) : books.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Ionicons name="book-outline" size={34} color={colors.inkMuted} />
+              <Text style={styles.empty}>{query || category ? 'No books match that.' : 'No books in the store yet.'}</Text>
+            </View>
+          ) : (
+            <View style={styles.grid}>
+              {cols.map((col, ci) => (
+                <View key={ci} style={{ width: colWidth, marginLeft: ci ? GAP : 0 }}>
+                  {col.items.map(({ book, index }) => (
+                    <BookCard
+                      key={book.id}
+                      book={book}
+                      width={colWidth}
+                      index={index}
+                      onPress={() => navigation.navigate('BookDetail', { id: book.id })}
+                      onQuickAdd={(b) => add(b.id, 1)}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* ---- floating tutor button */}
+      <MotiView
+        from={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ ...spring, delay: 350 }}
+        style={styles.fabWrap}
+      >
+        <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open AI tutor">
+          <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+          <Text style={styles.fabText}>Tutor</Text>
+        </Pressable>
+      </MotiView>
     </SafeAreaView>
   );
 }
 
+function IconButton({ icon, label, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
+      <Ionicons name={icon} size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f9fafb' },
-  header: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6'
+  container: { flex: 1, backgroundColor: colors.paper },
+  scroll: { paddingBottom: 110 },
+  inner: { width: '100%', alignSelf: 'center', paddingHorizontal: space.lg },
+
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: space.md },
+  wordmark: { fontSize: 26, fontWeight: '900', letterSpacing: -1.2, color: colors.ink },
+  topActions: { flexDirection: 'row', alignItems: 'center' },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
+  badge: {
+    position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',
   },
-  greeting: { fontSize: 14, color: '#6b7280' },
-  title: { fontSize: 24, fontWeight: 'bold', color: '#1f2937' },
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
-  cartBtn: { backgroundColor: '#4f46e5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, marginRight: 8 },
-  cartText: { color: '#fff', fontWeight: 'bold' },
-  adminBtn: { backgroundColor: '#1e1b4b', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, marginRight: 8 },
-  adminText: { color: '#fff', fontWeight: 'bold' },
-  logoutBtn: { paddingHorizontal: 8 },
-  logoutText: { color: '#ef4444', fontWeight: 'bold' },
-  list: { padding: 8 },
-  loader: { marginTop: 40 },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+
+  hero: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ink, borderRadius: radius.xl,
+    paddingLeft: space.xl, paddingVertical: space.xl, marginTop: space.sm, overflow: 'hidden', minHeight: 210,
+  },
+  heroText: { flex: 1, paddingRight: space.sm },
+  heroKicker: { color: '#E9C46A', fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
+  heroTitle: { color: '#fff', fontSize: 26, lineHeight: 30, fontWeight: '900', letterSpacing: -0.8, marginTop: 6 },
+  heroBody: { color: 'rgba(255,255,255,0.72)', fontSize: 14, lineHeight: 20, marginTop: 8, maxWidth: 320 },
+  heroCta: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#fff',
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, marginTop: 14,
+  },
+  heroCtaText: { marginLeft: 6, fontWeight: '800', color: colors.ink, fontSize: 14 },
+  heroBook: { width: 130, height: 190 },
+
+  search: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.pill,
+    paddingHorizontal: space.lg, height: 48, marginTop: space.xl, borderWidth: 1, borderColor: colors.line,
+  },
+  searchInput: { flex: 1, marginLeft: space.sm, fontSize: 15, color: colors.ink, outlineStyle: 'none' },
+
+  pills: { paddingVertical: space.lg },
+  pill: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill, marginRight: space.sm, borderWidth: 1, borderColor: colors.line },
+  pillText: { fontWeight: '700', color: colors.ink, fontSize: 13 },
+
+  grid: { flexDirection: 'row', alignItems: 'flex-start', marginTop: space.xs },
+  emptyBox: { alignItems: 'center', marginTop: 48 },
+  empty: { ...type.body, textAlign: 'center', marginTop: space.md },
+
+  fabWrap: { position: 'absolute', right: 20, bottom: 26 },
   fab: {
-    position: 'absolute',
-    bottom: 24,
-    right: 24,
-    backgroundColor: '#4f46e5',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 30,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accent, paddingHorizontal: 18, paddingVertical: 13,
+    borderRadius: radius.pill, shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
-  fabText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
+  fabText: { color: '#fff', fontWeight: '800', marginLeft: 8, fontSize: 15 },
 });
