@@ -22,7 +22,7 @@ async def _load_order(db: AsyncSession, order_id: int) -> Order:
     result = await db.execute(
         select(Order)
         .where(Order.id == order_id)
-        .options(selectinload(Order.items))
+        .options(selectinload(Order.items).selectinload(OrderItem.book))
         .execution_options(populate_existing=True)
     )
     return result.scalar_one()
@@ -56,6 +56,8 @@ async def _cart_view(db: AsyncSession, order: Order | None) -> dict:
             "author": b.author if b else "",
             "quantity": i.quantity, "price": i.price,
             "stock": b.stock if b else 0,
+            "category": b.category if b else None,
+            "cover_url": b.cover_url if b else None,
         })
     return {
         "items": items,
@@ -210,7 +212,7 @@ async def get_order_history(
     result = await db.execute(
         select(Order)
         .where(Order.user_id == current_user.id, Order.status != "pending")
-        .options(selectinload(Order.items))
+        .options(selectinload(Order.items).selectinload(OrderItem.book))
         .order_by(Order.created_at.desc())
     )
     return result.scalars().all()

@@ -23,3 +23,4 @@ class OrderItem(Base):
     price = Column(Float) # Price at time of purchase
 
     order = relationship("Order", back_populates="items")
+    book = relationship("Book")  # eager-load with selectinload(OrderItem.book); async can't lazy-load

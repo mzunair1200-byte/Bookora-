@@ -9,6 +9,8 @@ import os
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("ADMIN_SECRET", "test-admin-secret")
+# Never call Open Library from tests; test_covers.py patches the lookup explicitly
+os.environ.setdefault("COVER_LOOKUP", "false")
 # Dummy keys so the agent modules import; tests never call Groq/Tavily
 os.environ.setdefault("GROQ_API_KEY", "test-key")
 os.environ.setdefault("TAVILY_API_KEY", "test-key")

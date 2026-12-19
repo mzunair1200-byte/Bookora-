@@ -5,13 +5,22 @@ export const colors = {
   card: '#FFFFFF',
   ink: '#1B1A17',        // primary text / dark surfaces
   inkSoft: '#5E5A52',    // secondary text
-  inkMuted: '#9A958B',   // tertiary text, placeholders
+  inkMuted: '#736E64',   // tertiary text, placeholders (>= 4.5:1 on paper and white)
   line: '#E7E2D9',       // hairlines, input borders
   accent: '#E4572E',     // primary action (vermilion)
   accentSoft: '#FBE4DC',
-  success: '#2F7D5B',
-  warning: '#B4561D',
+  success: '#256B4C',
+  successSoft: '#E3F0E8',
+  warning: '#9C4614',
+  warningSoft: '#FBEBDD',
 };
+
+// Fixed-width digits so prices and counts don't jiggle their neighbours when they change
+export const tabular = { fontVariant: ['tabular-nums'] };
+
+// Curves from the polish rules: ease-out for things entering/leaving, quick for presses
+export const easeOut = [0.32, 0.72, 0, 1];
+export const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 export const radius = { sm: 12, md: 18, lg: 24, xl: 32, pill: 999 };
 

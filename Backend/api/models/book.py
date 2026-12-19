@@ -10,3 +10,5 @@ class Book(Base):
     category = Column(String, index=True)
     stock = Column(Integer, default=0)
     description = Column(Text)  # Key for AI retrieval
+    isbn = Column(String, nullable=True)       # optional, makes the cover lookup exact
+    cover_url = Column(String, nullable=True)  # cover image; the app draws a generated cover when empty

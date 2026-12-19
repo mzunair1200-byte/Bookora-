@@ -1,6 +1,7 @@
-// Generated book covers. The API has no cover images, so each book gets a stable
-// palette + layout + height derived from its title. Same book -> same cover everywhere
-// (grid pin, detail screen, 3D model color).
+// Generated book covers. Books without a cover image (cover_url) get a stable
+// palette + layout + height derived from their title. Same book -> same cover everywhere
+// (grid pin, detail screen, 3D model color). Books WITH an image still use the palette
+// as the placeholder behind the photo and for the 3D book's colours.
 
 // [background, text, accent] - muted, bookish palettes
 const PALETTES = [
@@ -19,6 +20,7 @@ const PALETTES = [
 const LAYOUTS = ['band', 'circle', 'stripes', 'plain'];
 // Height = width * ratio. Varied ratios give the masonry grid its Pinterest rhythm.
 const RATIOS = [1.32, 1.5, 1.42, 1.62, 1.38];
+export const IMAGE_RATIO = 1.5;
 
 function hash(str = '') {
   let h = 2166136261; // FNV-1a
@@ -39,6 +41,8 @@ export function coverFor(book) {
   return {
     bg, fg, accent,
     layout: LAYOUTS[Math.floor(h / PALETTES.length) % LAYOUTS.length],
-    ratio: RATIOS[Math.floor(h / (PALETTES.length * LAYOUTS.length)) % RATIOS.length],
+    // Real covers are about 2:3. Fixing the ratio up front (instead of reading the image's
+    // size after it loads) means the grid never jumps when photos arrive.
+    ratio: book?.cover_url ? IMAGE_RATIO : RATIOS[Math.floor(h / (PALETTES.length * LAYOUTS.length)) % RATIOS.length],
   };
 }

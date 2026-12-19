@@ -89,8 +89,15 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **Look:** Pinterest-inspired. Warm paper background, ink text, one vermilion accent, big radii, soft shadows,
   covers carry the color. Use tokens from `src/theme` (`colors`, `radius`, `space`, `type`, `shadow`, `spring`);
   don't hardcode new hex values in screens.
-- **Covers:** books have no images; `coverFor(book)` gives a stable palette/layout/aspect ratio from the title.
-  `BookCover` draws it. The ratio drives masonry heights.
+- **Covers:** `books.cover_url` (+ optional `isbn`). On create with no `cover_url`, the API looks one up on
+  Open Library (`api/covers.py`, best effort, never raises; `COVER_LOOKUP=false` turns it off, tests do).
+  Admin: `PATCH /books/{id}` edits any field, `POST /books/covers/backfill` fills covers for old books.
+  `cover_url` must be http(s). Cart items carry `cover_url`/`category`; order items carry `book` (BookSummary).
+  Frontend: `BookCover` fades the photo in over the generated cover, which stays as placeholder and as the
+  fallback if the image fails. `coverFor(book)` still gives palette/layout; ratio is fixed at 1.5 for photos
+  (so the masonry never shifts when images load), varied for generated ones. Ratio drives masonry heights.
+- **Schema changes:** no Alembic. `api/db/migrate.py` runs at startup and adds new *nullable* columns to old
+  databases (ALTER TABLE ADD COLUMN). Anything bigger needs a real migration tool.
 - **Home:** masonry grid (2/3/4 columns by width, items go to the shortest column), hero with 3D book,
   debounced search, category pills (from the unfiltered catalog), quick-add "+" on pins, floating Tutor button.
 - **Motion: Moti** (Framer-Motion-style API on Reanimated 4; it uses framer-motion internally for
@@ -101,9 +108,19 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **Blender model:** export glTF Binary (.glb, +Y up, <2 MB), save as `Frontend/assets/models/book.glb`, set
   `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`;
   `TINT_MATERIALS` maps Blender material names to the book's cover colours (see 3D book section). `metro.config.js` already bundles .glb.
-- **Restyled so far:** Home, BookCard, BookDetail, Login, Register (shared `AuthLayout`), plus themed `Input`
-  (icon, hint/error, password show/hide) and `Button` (primary/accent/secondary pill, used app-wide).
-  Still old indigo layouts: Cart, Chat, OrderHistory, AdminDashboard.
+- **Restyled:** Home, BookCard, BookDetail, Login, Register (shared `AuthLayout`), Cart, Orders, Chat, plus
+  themed `Input` and `Button`. Still the old indigo mock: AdminDashboard (static numbers, no real actions).
+- **Shared UI (`components/ui.js`):** `ScreenHeader` (pass `maxWidth` to align with the content column),
+  `IconButton` (44pt target), `EmptyState`, `Notice` (inline error/warning), `Skeleton` + `useDelayed(loading, 300)`
+  (skeleton only if loading lasts > 300ms). Theme also exports `tabular` (fixed-width digits for prices), `money()`,
+  `easeOut` curve. `inkMuted`/`success`/`warning` are tuned to pass 4.5:1 contrast; keep them that way.
+- **Cart:** rows with cover, stepper, trash; summary card beside the list from 880px wide, bottom bar on phones.
+  Checkout `navigation.replace('OrderHistory', { placed: id })` so Back skips the empty bag.
+- **Orders:** expandable receipts; `placed` param shows the success hero (covers fan out, check lands; the one
+  choreographed moment in the app, verified frame by frame).
+- **Chat:** welcome + 3 starter chips on an empty thread, "thinking" line with a calm pulse, error row with Retry,
+  New chat button (drops the saved thread id; server makes a new thread), auto-growing composer
+  (Enter sends on web, Shift+Enter = new line).
 - Register logs the user straight in after creating the account.
 - **Check the web build:** `npx expo export -p web` (same as Docker), serve `dist/`, drive with Playwright.
   Headless Chromium needs `--use-gl=angle --use-angle=swiftshader` for WebGL.
@@ -115,6 +132,8 @@ symlinked into `.claude/skills/`, pinned in `skills-lock.json`; reinstall with
 Follow its loop: render at real size -> score -> name the weakest thing -> fix structure, states,
 details, motion -> verify frame by frame. Its capture scripts need
 `npm install --prefix .agents/skills/charles-polish/scripts` (Playwright + sharp).
+For the Expo web app, capture motion with Playwright's virtual clock (`page.clock.install()`, then
+`runFor(1000/60)` + screenshot per frame) and run `scripts/frame-diff.mjs <frames dir>` on the folder.
 
 ### 3D book (Blender)
 - Source: `Blender/make_book.py` builds the hardcover with bpy and exports

@@ -68,3 +68,4 @@ chat_history/
 .DS_Store
 Thumbs.db
 *.blend1
+.agents/skills/*/scripts/node_modules/

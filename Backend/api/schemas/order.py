@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
 from datetime import datetime
+from api.schemas.book import BookSummary
 
 class OrderItemBase(BaseModel):
     book_id: int
@@ -10,6 +11,7 @@ class OrderItemBase(BaseModel):
 class OrderItemResponse(OrderItemBase):
     id: int
     price: float # Price at time of purchase
+    book: Optional[BookSummary] = None  # None if the book was deleted later
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -32,6 +34,8 @@ class CartItemResponse(BaseModel):
     quantity: int
     price: float   # unit price captured when the book was added
     stock: int     # current stock, so the UI can stop the + button at the limit
+    category: Optional[str] = None
+    cover_url: Optional[str] = None
 
 
 class CartUpdate(BaseModel):

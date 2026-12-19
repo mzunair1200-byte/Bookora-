@@ -7,7 +7,10 @@ from sqlalchemy import or_
 from api.db.session import get_db
 from api.models.book import Book
 from api.models.user import User  # <--- ADD THIS LINE TO FIX THE ERROR
-from api.schemas.book import BookCreate, BookResponse
+from api.schemas.book import BookCreate, BookUpdate, BookResponse
+from api.core.config import settings
+from api import covers
+import asyncio
 
 # Security Dependencies
 from api.core.dependences import get_current_admin
@@ -21,6 +24,8 @@ async def add_book(
     admin: User = Depends(get_current_admin) # Now 'User' is recognized!
 ):
     new_book = Book(**book_in.model_dump())
+    if not new_book.cover_url and settings.COVER_LOOKUP:
+        new_book.cover_url = await covers.find_cover_url(new_book.title, new_book.author, new_book.isbn)
     db.add(new_book)
     await db.commit()
     await db.refresh(new_book)
@@ -57,6 +62,46 @@ async def get_book_detail(book_id: int, db: AsyncSession = Depends(get_db)):
     if not book:
         raise HTTPException(status_code=404, detail="Book not found")
     return book
+
+@router.patch("/{book_id}", response_model=BookResponse)
+async def update_book(
+    book_id: int,
+    changes: BookUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    book = await db.get(Book, book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+    for field, value in changes.model_dump(exclude_unset=True).items():
+        setattr(book, field, value)
+    await db.commit()
+    await db.refresh(book)
+    return book
+
+
+@router.post("/covers/backfill")
+async def backfill_covers(
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Look up covers for every book that has none (e.g. books added before covers existed)."""
+    rows = await db.execute(select(Book).where(Book.cover_url.is_(None)))
+    books = rows.scalars().all()
+    sem = asyncio.Semaphore(4)  # be polite to Open Library
+
+    async def one(b: Book):
+        async with sem:
+            return b, await covers.find_cover_url(b.title, b.author, b.isbn)
+
+    found = 0
+    for book, url in await asyncio.gather(*(one(b) for b in books)):
+        if url:
+            book.cover_url = url
+            found += 1
+    await db.commit()
+    return {"checked": len(books), "found": found, "missing": len(books) - found}
+
 
 # Internal endpoint for AI system to fetch data for Vector Embeddings
 @router.get("/export/raw", include_in_schema=False) # Hidden from public Swagger

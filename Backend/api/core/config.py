@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
     SQL_ECHO: bool = False  # set SQL_ECHO=true in .env to log every SQL statement
+    COVER_LOOKUP: bool = True  # look up missing book covers on Open Library
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env")
 

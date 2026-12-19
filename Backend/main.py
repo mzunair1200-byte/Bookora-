@@ -16,6 +16,9 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         # Create tables if they don't exist
         await conn.run_sync(Base.metadata.create_all)
+        # ...and add new nullable columns (e.g. books.cover_url) to older databases
+        from api.db.migrate import add_missing_columns
+        await conn.run_sync(add_missing_columns)
     
     from ai_agent.Agent.graph_setup import init_llm_tools
     async with init_llm_tools():
