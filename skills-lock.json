@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "charles-polish": {
+      "commit": "1f6e0b80544bcff1f4104a3ae46f24dc5547d226",
+      "computedHash": "0473ded8a6782b59fdbd6df0f116705dd206486bd3027b900938afd80549bb5c",
+      "skillPath": "skills/design/charles-polish/SKILL.md",
+      "source": "LemonFace0309/charles-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

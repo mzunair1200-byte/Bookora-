@@ -2,7 +2,8 @@ import React, { Suspense, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useFrame, useLoader } from './fiber';
-import { BLENDER_BOOK_MODEL, TINT_MATERIAL_NAME } from './model';
+import { BLENDER_BOOK_MODEL, TINT_MATERIALS } from './model';
+import { modelSource } from './modelUrl';
 
 /** Gentle float + slow turn, like a book hovering on a shelf.
  *  The base angle keeps the spine and page edges in view so it always reads as 3D. */
@@ -52,24 +53,47 @@ function ProceduralBook({ color, accent }) {
   );
 }
 
-/** Your Blender .glb, tinted to the book's color if TINT_MATERIAL_NAME is set. */
-function BlenderBook({ color }) {
+/** The Blender .glb, with the materials in TINT_MATERIALS recoloured to match the book. */
+function BlenderBook({ color, accent }) {
   const group = useRef();
   useFloat(group);
-  const gltf = useLoader(GLTFLoader, BLENDER_BOOK_MODEL);
+  const gltf = useLoader(GLTFLoader, modelSource(BLENDER_BOOK_MODEL));
   const scene = useMemo(() => {
     const s = gltf.scene.clone(true);
-    if (TINT_MATERIAL_NAME) {
-      s.traverse((o) => {
-        if (o.isMesh && (o.name === TINT_MATERIAL_NAME || o.material?.name === TINT_MATERIAL_NAME)) {
-          o.material = o.material.clone();
-          o.material.color = new THREE.Color(color);
-        }
-      });
-    }
+    const tints = { color, accent };
+    s.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const role = TINT_MATERIALS[o.material.name];
+      if (role && tints[role]) {
+        o.material = o.material.clone(); // clone so other books on screen keep their colours
+        o.material.color = new THREE.Color(tints[role]);
+      }
+      // Fully metallic surfaces render black without an environment map to reflect,
+      // so drop them to a satin metal that still catches the scene's lights.
+      if (o.material.metalness > 0.5) {
+        o.material = o.material.clone();
+        o.material.metalness = 0.35;
+        o.material.roughness = Math.max(o.material.roughness, 0.35);
+      }
+    });
     return s;
-  }, [gltf, color]);
-  return <primitive ref={group} object={scene} />;
+  }, [gltf, color, accent]);
+  // The model is ~2.08 units tall; scale it to match the procedural book (2 units)
+  return <primitive ref={group} object={scene} scale={0.96} />;
+}
+
+/** If the .glb fails to load (bad path, old phone), keep showing the procedural book. */
+class ModelBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err) {
+    console.warn('Book model failed to load, using procedural book:', err?.message);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 export default function BookScene({ color = '#1F3A5F', accent = '#E4572E' }) {
@@ -79,10 +103,12 @@ export default function BookScene({ color = '#1F3A5F', accent = '#E4572E' }) {
       <directionalLight position={[3, 4, 5]} intensity={1.6} />
       <directionalLight position={[-4, -2, -3]} intensity={0.35} color="#ffd9c7" />
       {BLENDER_BOOK_MODEL ? (
-        // While the .glb loads (or if it fails to), show the procedural book
-        <Suspense fallback={<ProceduralBook color={color} accent={accent} />}>
-          <BlenderBook color={color} />
-        </Suspense>
+        // While the .glb loads, or if it fails, show the procedural book
+        <ModelBoundary fallback={<ProceduralBook color={color} accent={accent} />}>
+          <Suspense fallback={<ProceduralBook color={color} accent={accent} />}>
+            <BlenderBook color={color} accent={accent} />
+          </Suspense>
+        </ModelBoundary>
       ) : (
         <ProceduralBook color={color} accent={accent} />
       )}

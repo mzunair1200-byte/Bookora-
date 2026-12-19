@@ -99,14 +99,32 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **3D: React Three Fiber** in `components/book3d/`. `fiber.native.js` / `fiber.web.js` pick the right renderer
   (expo-gl on phones, canvas on web); import R3F only via `./fiber`. `Book3D` = Canvas + `BookScene`.
 - **Blender model:** export glTF Binary (.glb, +Y up, <2 MB), save as `Frontend/assets/models/book.glb`, set
-  `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`. Optional
-  `TINT_MATERIAL_NAME` recolors one material to the book's cover color. `metro.config.js` already bundles .glb.
+  `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`;
+  `TINT_MATERIALS` maps Blender material names to the book's cover colours (see 3D book section). `metro.config.js` already bundles .glb.
 - **Restyled so far:** Home, BookCard, BookDetail, Login, Register (shared `AuthLayout`), plus themed `Input`
   (icon, hint/error, password show/hide) and `Button` (primary/accent/secondary pill, used app-wide).
   Still old indigo layouts: Cart, Chat, OrderHistory, AdminDashboard.
 - Register logs the user straight in after creating the account.
 - **Check the web build:** `npx expo export -p web` (same as Docker), serve `dist/`, drive with Playwright.
   Headless Chromium needs `--use-gl=angle --use-angle=swiftshader` for WebGL.
+
+### Frontend skill: charles-polish
+All frontend/UI work uses the **charles-polish** skill (installed in `.agents/skills/charles-polish`,
+symlinked into `.claude/skills/`, pinned in `skills-lock.json`; reinstall with
+`npx skills add LemonFace0309/charles-skills --skill charles-polish`).
+Follow its loop: render at real size -> score -> name the weakest thing -> fix structure, states,
+details, motion -> verify frame by frame. Its capture scripts need
+`npm install --prefix .agents/skills/charles-polish/scripts` (Playwright + sharp).
+
+### 3D book (Blender)
+- Source: `Blender/make_book.py` builds the hardcover with bpy and exports
+  `Frontend/assets/models/book.glb` (~37 KB), `Blender/book.blend`, `Blender/book_preview.png`.
+  Rebuild: `pip install bpy` (Python 3.13 venv), then `python Blender/make_book.py`.
+- Materials `Cover`, `Ribbon`, `Foil` are recoloured per book (`TINT_MATERIALS` in
+  `book3d/model.js`); `Pages` keeps its texture. Metallic materials are softened at load because
+  three.js renders full metal black without an environment map.
+- Web resolves the asset to a URL (`modelUrl.web.js`); native passes the module id (`modelUrl.js`).
+  Load errors fall back to the procedural book (`ModelBoundary`).
 
 ## Conventions
 

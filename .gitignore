@@ -67,3 +67,4 @@ chat_history/
 # OS files
 .DS_Store
 Thumbs.db
+*.blend1
