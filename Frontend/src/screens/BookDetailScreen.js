@@ -5,10 +5,8 @@ import {
 import { MotiView, AnimatePresence } from 'moti';
 import { Ionicons } from '@expo/vector-icons';
 import { getBookDetail } from '../api/books';
-import Book3D from '../components/book3d/Book3D';
-import BookCover from '../components/BookCover';
+import BookStage from '../components/BookStage';
 import { CartContext } from '../context/CartContext';
-import { coverFor } from '../theme/covers';
 import { colors, radius, space, type, spring } from '../theme';
 
 /** Fade/slide-in helper so each section arrives a beat after the previous one. */
@@ -74,7 +72,6 @@ export default function BookDetailScreen({ route, navigation }) {
     );
   }
 
-  const c = coverFor(book);
   const wide = width >= 760;
   const lowStock = book.stock > 0 && book.stock <= 3;
   const soldOut = book.stock <= 0;
@@ -83,21 +80,12 @@ export default function BookDetailScreen({ route, navigation }) {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.inner, wide && styles.innerWide]}>
-          {/* ---- stage: the book's color, the 3D book floating, the flat cover tucked beside it */}
-          <View style={[styles.stage, { backgroundColor: c.bg }, wide && styles.stageWide]}>
-            <Book3D color={c.bg === '#1B1A17' ? '#2B2925' : c.bg} accent={c.accent} style={styles.book3d} />
-            <MotiView
-              from={{ opacity: 0, rotate: '-8deg', translateX: -20 }}
-              animate={{ opacity: 1, rotate: '-6deg', translateX: 0 }}
-              transition={{ ...spring, delay: 150 }}
-              style={styles.flatCover}
-            >
-              <BookCover book={book} width={92} compact />
-            </MotiView>
+          {/* ---- stage: the 3D book on a reading table, lit by its own cover */}
+          <BookStage book={book} style={[styles.stage, wide && styles.stageWide]}>
             <Pressable onPress={() => navigation.goBack()} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
               <Ionicons name="chevron-back" size={22} color={colors.ink} />
             </Pressable>
-          </View>
+          </BookStage>
 
           {/* ---- details */}
           <View style={[styles.content, wide && styles.contentWide]}>
@@ -189,15 +177,13 @@ function Fact({ icon, text, tone = colors.ink }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.paper },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.paper },
-  link: { color: colors.accent, fontWeight: '700' },
+  link: { color: colors.accentDeep, fontWeight: '700' },
   scroll: { paddingBottom: 120 },
   inner: { width: '100%', maxWidth: 1080, alignSelf: 'center' },
   innerWide: { flexDirection: 'row', padding: space.xl },
 
-  stage: { height: 340, alignItems: 'center', justifyContent: 'center', borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, overflow: 'hidden' },
-  stageWide: { flex: 1, height: 520, borderRadius: radius.xl },
-  book3d: { width: 240, height: 320 },
-  flatCover: { position: 'absolute', left: 22, bottom: 22, borderRadius: 10, overflow: 'hidden', borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  stage: { height: 380, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
+  stageWide: { flex: 1, height: 560, borderRadius: radius.xl },
   back: {
     position: 'absolute', top: 16, left: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.92)',
     alignItems: 'center', justifyContent: 'center',
@@ -205,7 +191,7 @@ const styles = StyleSheet.create({
 
   content: { padding: space.xl },
   contentWide: { flex: 1, paddingTop: 0, paddingLeft: space.xxl },
-  category: { color: colors.accent, fontWeight: '800', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2 },
+  category: { color: colors.accentDeep, fontWeight: '800', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2 },
   title: { ...type.display, marginTop: 6 },
   author: { ...type.body, marginTop: 4, fontSize: 16 },
   factsRow: { flexDirection: 'row', marginTop: space.lg },

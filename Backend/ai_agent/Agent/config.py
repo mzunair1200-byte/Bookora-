@@ -25,7 +25,7 @@ GROQ_API_KEY = _required_env("GROQ_API_KEY")
 TAVILY_API_KEY = _required_env("TAVILY_API_KEY")
 
 # --- LLM settings ---
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.5"))
 GROQ_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "2048"))
 

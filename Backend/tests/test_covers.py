@@ -143,7 +143,22 @@ def test_migration_adds_new_columns_to_old_db(tmp_path):
         c.execute(text("CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR NOT NULL, author VARCHAR NOT NULL,"
                        " price FLOAT NOT NULL, category VARCHAR, stock INTEGER, description TEXT)"))
         added = add_missing_columns(c)
-        assert set(added) == {"books.isbn", "books.cover_url"}
+        assert set(added) == {"books.isbn", "books.cover_url", "books.cover_image", "books.cover_type"}
         assert add_missing_columns(c) == []  # running again is a no-op
         cols = [r[1] for r in c.execute(text("PRAGMA table_info(books)"))]
     assert "cover_url" in cols and "isbn" in cols
+
+
+async def test_cover_upload_and_serve(client):
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    book = await make_book(client, admin, title="Upload Me")
+    url = f"/books/{book['id']}/cover"
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+
+    bad = await client.post(url, headers=admin, files={"file": ("x.png", b"<svg/>", "image/png")})
+    assert bad.status_code == 415
+    ok = await client.post(url, headers=admin, files={"file": ("x.png", png, "image/png")})
+    assert ok.status_code == 200 and f"/books/{book['id']}/cover?v=" in ok.json()["cover_url"]
+    got = await client.get(url)
+    assert got.content == png and got.headers["content-type"] == "image/png"
+    assert (await client.post(url, files={"file": ("x.png", png, "image/png")})).status_code == 401

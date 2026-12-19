@@ -93,5 +93,5 @@ const styles = StyleSheet.create({
   errorText: { color: '#8F2D1E', fontWeight: '600', fontSize: 14 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' },
   footerText: { color: colors.inkSoft, fontSize: 14 },
-  footerLink: { color: colors.accent, fontSize: 14, fontWeight: '800' },
+  footerLink: { color: colors.accentDeep, fontSize: 14, fontWeight: '800' },
 });

@@ -41,7 +41,7 @@ export default function Button({ title, onPress, loading, disabled, type = 'prim
 
 const LOOKS = {
   primary: { button: { backgroundColor: colors.ink }, text: { color: '#fff' } },
-  accent: { button: { backgroundColor: colors.accent }, text: { color: '#fff' } },
+  accent: { button: { backgroundColor: colors.accentDeep }, text: { color: '#fff' } },
   secondary: { button: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.line }, text: { color: colors.ink } },
 };
 

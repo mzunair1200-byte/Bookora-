@@ -8,6 +8,9 @@ export const colors = {
   inkMuted: '#736E64',   // tertiary text, placeholders (>= 4.5:1 on paper and white)
   line: '#E7E2D9',       // hairlines, input borders
   accent: '#E4572E',     // primary action (vermilion)
+  // Deeper vermilion for small text on light surfaces and fills under white text (>= 4.5:1).
+  // `accent` is for decoration, icons and large shapes only.
+  accentDeep: '#B83C17',
   accentSoft: '#FBE4DC',
   success: '#256B4C',
   successSoft: '#E3F0E8',

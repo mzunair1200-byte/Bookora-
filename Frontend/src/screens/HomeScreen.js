@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
   badge: {
     position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
-    backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentDeep, alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
@@ -291,8 +291,8 @@ const styles = StyleSheet.create({
 
   fabWrap: { position: 'absolute', right: 20, bottom: 26 },
   fab: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accent, paddingHorizontal: 18, paddingVertical: 13,
-    borderRadius: radius.pill, shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentDeep, paddingHorizontal: 18, paddingVertical: 13,
+    borderRadius: radius.pill, shadowColor: colors.accentDeep, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
   fabText: { color: '#fff', fontWeight: '800', marginLeft: 8, fontSize: 15 },
 });
