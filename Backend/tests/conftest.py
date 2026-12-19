@@ -26,6 +26,7 @@ from api.db.session import get_db
 from api.auth import router as auth_router
 from api.books import router as book_router
 from api.order import router as order_router
+from api.admin import router as admin_router
 
 
 @pytest_asyncio.fixture
@@ -43,7 +44,7 @@ async def client():
             yield session
 
     app = FastAPI()
-    for r in (auth_router, book_router, order_router):
+    for r in (auth_router, book_router, order_router, admin_router):
         app.include_router(r)
     app.dependency_overrides[get_db] = override_get_db
 

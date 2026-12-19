@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import or_
+from sqlalchemy import or_, delete, func
 
 # Database and Models
 from api.db.session import get_db
 from api.models.book import Book
-from api.models.user import User  # <--- ADD THIS LINE TO FIX THE ERROR
+from api.models.user import User
+from api.models.order import Order, OrderItem
 from api.schemas.book import BookCreate, BookUpdate, BookResponse
 from api.core.config import settings
 from api import covers
@@ -36,8 +37,8 @@ async def get_books(
     db: AsyncSession = Depends(get_db),
     search: str = Query(None),
     category: str = Query(None),
-    skip: int = 0, # Number of records to skip
-    limit: int = 20 # Number of records to return
+    skip: int = Query(0, ge=0),     # number of records to skip
+    limit: int = Query(20, ge=1, le=200),  # number of records to return (admin list asks for more)
 ):
     query = select(Book)
     if category:
@@ -49,7 +50,7 @@ async def get_books(
         ))
     
     # Apply pagination
-    query = query.offset(skip).limit(limit)
+    query = query.order_by(Book.id).offset(skip).limit(limit)
     
     result = await db.execute(query)
     return result.scalars().all()
@@ -73,11 +74,38 @@ async def update_book(
     book = await db.get(Book, book_id)
     if not book:
         raise HTTPException(status_code=404, detail="Book not found")
-    for field, value in changes.model_dump(exclude_unset=True).items():
+    updates = changes.model_dump(exclude_unset=True)
+    blanked = [f for f in ("title", "author", "price", "category", "stock") if f in updates and updates[f] in (None, "")]
+    if blanked:  # these columns can't be empty; clearing one would crash the save
+        raise HTTPException(status_code=422, detail=f"{blanked[0]} can't be empty")
+    for field, value in updates.items():
         setattr(book, field, value)
     await db.commit()
     await db.refresh(book)
     return book
+
+
+@router.delete("/{book_id}", status_code=204)
+async def delete_book(
+    book_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    """Delete a book nobody has bought yet. Sold books stay (orders point at them):
+    set their stock to 0 instead. The book is also taken out of anyone's cart."""
+    book = await db.get(Book, book_id)
+    if not book:
+        raise HTTPException(status_code=404, detail="Book not found")
+    sold = (await db.execute(
+        select(func.count(OrderItem.id)).join(Order)
+        .where(OrderItem.book_id == book_id, Order.status == "completed")
+    )).scalar_one()
+    if sold:
+        raise HTTPException(status_code=409, detail="This book has been ordered, so it can't be deleted. Set its stock to 0 to stop selling it.")
+    cart_orders = select(Order.id).where(Order.status == "pending")
+    await db.execute(delete(OrderItem).where(OrderItem.book_id == book_id, OrderItem.order_id.in_(cart_orders)))
+    await db.delete(book)
+    await db.commit()
 
 
 @router.post("/covers/backfill")
