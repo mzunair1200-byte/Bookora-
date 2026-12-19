@@ -2,6 +2,7 @@ import json
 import pprint
 import asyncio
 import aiosqlite
+from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from ai_agent.Agent.graph_setup import graph, init_llm_tools
@@ -37,7 +38,7 @@ async def run_astream_test():
                 continue
                 
             # 3. Pass the new query to the graph inputs
-            inputs = {"query": user_query}
+            inputs = {"query": user_query, "message": [HumanMessage(content=user_query)]}
 
             # 4. Stream the response
             async for output in app.astream(inputs, config=run_config, stream_mode="updates"):

@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     ADMIN_SECRET: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
+    SQL_ECHO: bool = False  # set SQL_ECHO=true in .env to log every SQL statement
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env")
 

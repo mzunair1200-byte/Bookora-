@@ -42,7 +42,7 @@ class LLM_tutor_agent:
             finally:
                 print("🔌 Disconnecting from MCP Server safely...")
 
-    def generate_response(self, query: str, message: list, doc: List[str]):
+    def generate_response(self, query: str, history: str, doc: str):
         tutor_prompt = f"""You are an elite, encouraging, and highly interactive Personal AI Tutor. Your goal is to build a long-term educational relationship with the student. You adapt to their learning style, encourage them when topics get tough, and explain concepts clearly.
 
         ### Core Instructions & Intent Routing:
@@ -65,10 +65,10 @@ class LLM_tutor_agent:
         ### Input Data:
 
         **Document:**
-        {doc}
+        {doc or "(no documents were retrieved for this question)"}
 
-        **Conversation History:**
-        {message}
+        **Conversation History (most recent last):**
+        {history or "(this is the start of the conversation)"}
 
         **Student Query:**
         {query}"""
@@ -84,7 +84,7 @@ class LLM_tutor_agent:
         print(f"🚀 Calling MCP Tool: {tool_name} with {tool_args}")
         return await self.mcp_client.call_tool(tool_name, tool_args)
 
-    def plan_tools_use(self, query: str):
+    def plan_tools_use(self, query: str, history: str = ""):
         # 1. The highly optimized, strict JSON prompt
         structured_planner = self.chat_model.with_structured_output(RouterDecision)
         plan_prompt = """You are the strategic routing brain of an AI Tutor. 
@@ -98,10 +98,16 @@ class LLM_tutor_agent:
            - Natural Language Processing
         3. WEB SEARCH: Set web_search to true for general programming questions, debugging modern code errors, or technical topics outside the specific textbooks.
         
+        4. FOLLOW-UPS: Use the recent conversation to understand short follow-ups ("explain that again",
+           "give me an example"). Route them by the topic being discussed, not by the literal words.
+           If the tutor can answer from the conversation alone (rephrase, simplify, quiz), set all flags to false.
+
         Ensure that 'search' is true if either 'web_search' or 'vector_search' is true."""
         decision = structured_planner.invoke([
                 SystemMessage(content=plan_prompt),
-                HumanMessage(content=f"This is the User Query: {query}")
+                HumanMessage(content=(
+                    f"Recent conversation:\n{history}\n\n" if history else ""
+                ) + f"This is the User Query: {query}")
             ])
             
             # 5. Return it as a clean dictionary to match your graph's state expectations

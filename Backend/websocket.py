@@ -10,6 +10,7 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from ai_agent.Agent.graph_setup import graph
 from ai_agent.Agent import config as agent_config
+from ai_agent.Agent.history import reply_text
 from api.core.dependences import get_user_from_token
 from api.db.session import AsyncSessionLocal
 
@@ -21,14 +22,6 @@ WS_UNAUTHORIZED = 4401  # custom close code: bad/missing token, the client shoul
 THREAD_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def _reply_text(raw: str) -> str:
-    """The graph stores the tutor's answer as a JSON string; pull out the readable part."""
-    try:
-        return json.loads(raw).get("educational_response", raw)
-    except (ValueError, AttributeError):
-        return raw
-
-
 def _history(messages) -> list[dict]:
     """Turn saved graph messages into [{role, text}] so a reconnecting client can redraw the chat."""
     out = []
@@ -36,7 +29,7 @@ def _history(messages) -> list[dict]:
         if m.type == "human":
             out.append({"role": "user", "text": m.content})
         elif m.type == "ai":
-            out.append({"role": "ai", "text": _reply_text(m.content)})
+            out.append({"role": "ai", "text": reply_text(m.content)})
     return out
 
 

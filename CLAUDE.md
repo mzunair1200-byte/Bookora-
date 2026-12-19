@@ -22,6 +22,7 @@ Backend/
     Agent/mcp_server.py  FastMCP stdio server, tools: vector_search (FAISS), web_search (Tavily)
     Agent/mcp_client.py  spawns the MCP server as a subprocess
     Agent/config.py      env vars (needs GROQ_API_KEY + TAVILY_API_KEY at import time)
+    Agent/history.py     pure helpers: format_history (last 6 msgs as text), reply_text, tool_text (joins all MCP chunks)
     faiss_index/         prebuilt index of the reference textbooks (committed, needed at runtime)
   tests/                 pytest suite (see below)
 Frontend/                Expo app: src/screens, src/api (axios client), src/context (Auth, Cart), src/navigation
@@ -61,6 +62,9 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **Tutor flow:** WebSocket receives text -> `Planner` decides web/vector/no search -> `mcp_server`
   node calls the tool -> `generate` returns a JSON string (`thought_process`, `educational_response`,
   `suggested_follow_ups`, `improvements`). Chat memory is an `AsyncSqliteSaver` DB keyed by `thread_id`.
+  Planner and generate both get the last 6 messages as plain text (`format_history`), never raw JSON.
+  Planner clears `doc` each turn (it's checkpointed, so stale results would leak into later turns).
+  Web + vector search run concurrently via `asyncio.gather`; a failing tool yields a note, not a crash.
 - **Chat WebSocket protocol** (`Backend/websocket.py`):
   1. client opens `/ws/chat`, first message is `{"type":"auth","token":<JWT>,"thread_id":<saved id or omitted>}`
      (token in a message, not the URL, so it stays out of access logs). Bad token -> close code **4401** (client must not retry).
@@ -89,9 +93,7 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 
 ## Known gaps / roadmap
 
-- Planner only sees the current query (no history); when both search flags are set only web search runs;
-  `vector_search` only uses the first returned chunk; prompt history grows unbounded.
 - Tutor isn't connected to the catalog yet (idea: a `search_catalog` MCP tool + recommend/buy from chat).
 - Restored chat history doesn't keep follow-up chips (only text is replayed).
-- Hardcoded DB password in compose files, `allow_origins=["*"]`, `echo=True` SQL logging, no Alembic migrations.
+- Hardcoded DB password in compose files, `allow_origins=["*"]`, no Alembic migrations. (SQL logging: `SQL_ECHO=true`.)
 - Python version: `pyproject.toml` says >=3.14, the Dockerfile uses 3.12 with `requirements.txt`.

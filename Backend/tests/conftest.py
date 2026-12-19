@@ -9,6 +9,9 @@ import os
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("ADMIN_SECRET", "test-admin-secret")
+# Dummy keys so the agent modules import; tests never call Groq/Tavily
+os.environ.setdefault("GROQ_API_KEY", "test-key")
+os.environ.setdefault("TAVILY_API_KEY", "test-key")
 
 import httpx
 import pytest_asyncio
