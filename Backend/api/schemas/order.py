@@ -1,10 +1,11 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 
 class OrderItemBase(BaseModel):
     book_id: int
-    quantity: int
+    # Must be positive: a negative quantity would add stock and credit the buyer at checkout.
+    quantity: int = Field(gt=0, le=20)
 
 class OrderItemResponse(OrderItemBase):
     id: int

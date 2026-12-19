@@ -1,20 +1,15 @@
-# pyrefly: ignore [missing-import]
 from fastapi import APIRouter, Depends, HTTPException, status
-# pyrefly: ignore [missing-import]
-from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from api.db.session import get_db
 from api.models.user import User
 from api.schemas.user import UserCreate, UserResponse, Token, UserUpdate
 from api.core.security import get_password_hash, verify_password, create_access_token
-from jose import JWTError, jwt
 from api.core.config import settings
+from api.core.dependences import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-
-# OAuth2 scheme for token validation
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 @router.post("/register", response_model=UserResponse)
 async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
@@ -68,32 +63,10 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
         )
     
     # 3. Create the JWT Token
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_access_token(data={"sub": str(user.id)})
     
     # 4. Return the token
     return {"access_token": access_token, "token_type": "bearer"}
-
-
-async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)) -> User:
-    """Get current user from JWT token"""
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
-        
-    result = await db.execute(select(User).where(User.email == email))
-    user = result.scalars().first()
-    if user is None:
-        raise credentials_exception
-    return user
 
 
 @router.get("/me", response_model=UserResponse)
@@ -115,7 +88,8 @@ async def update_profile(
     if user_update.email:
         # Check if email is already taken by someone else
         result = await db.execute(select(User).where(User.email == user_update.email))
-        if result.scalars().first():
+        other = result.scalars().first()
+        if other and other.id != current_user.id:
             raise HTTPException(status_code=400, detail="Email already in use")
         current_user.email = user_update.email
 

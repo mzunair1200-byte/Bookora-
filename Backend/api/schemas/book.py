@@ -1,12 +1,12 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 class BookBase(BaseModel):
     title: str
     author: str
-    price: float
+    price: float = Field(gt=0)
     category: str
-    stock: int
+    stock: int = Field(ge=0)
     description: Optional[str] = None
 
 class BookCreate(BookBase):

@@ -19,7 +19,7 @@ async def run_astream_test():
         
         app = graph.compile(checkpointer=checkpointer)
 
-        config = {"configurable": {"thread_id": "user_1"}}
+        run_config = {"configurable": {"thread_id": "user_1"}}
         
         print("Starting async stream... (Type 'exit' to stop)\n")
         
@@ -40,7 +40,7 @@ async def run_astream_test():
             inputs = {"query": user_query}
 
             # 4. Stream the response
-            async for output in app.astream(inputs, config=config, stream_mode="updates"):
+            async for output in app.astream(inputs, config=run_config, stream_mode="updates"):
                 # pprint.pprint(output)
                 for node_name, state_update in output.items():
                     if node_name == "generate":

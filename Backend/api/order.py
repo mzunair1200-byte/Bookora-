@@ -11,6 +11,21 @@ from api.core.dependences import get_current_user
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
+
+async def _load_order(db: AsyncSession, order_id: int) -> Order:
+    """Re-fetch an order with its items eagerly loaded.
+
+    Async SQLAlchemy can't lazy-load `order.items` while FastAPI serializes the
+    response (MissingGreenlet), and `db.refresh()` doesn't load relationships.
+    """
+    result = await db.execute(
+        select(Order)
+        .where(Order.id == order_id)
+        .options(selectinload(Order.items))
+        .execution_options(populate_existing=True)
+    )
+    return result.scalar_one()
+
 # FR-3.1: Add book to cart
 @router.post("/cart", response_model=OrderResponse)
 async def add_to_cart(
@@ -44,6 +59,9 @@ async def add_to_cart(
     existing_item = item_result.scalars().first()
 
     if existing_item:
+        # Re-check stock against the combined quantity, not just this request
+        if book.stock < existing_item.quantity + item_in.quantity:
+            raise HTTPException(status_code=400, detail="Not enough stock for the requested quantity")
         existing_item.quantity += item_in.quantity
     else:
         new_item = OrderItem(
@@ -55,7 +73,11 @@ async def add_to_cart(
         db.add(new_item)
 
     await db.commit()
-    await db.refresh(order)
+
+    # Keep the cart total live (sum of price-at-add-time x quantity)
+    order = await _load_order(db, order.id)
+    order.total_price = sum(i.price * i.quantity for i in order.items)
+    await db.commit()
     return order
 
 # FR-3.3: Place Order (Checkout)
@@ -75,26 +97,32 @@ async def checkout(
     if not order or not order.items:
         raise HTTPException(status_code=400, detail="Cart is empty")
 
+    # Lock every book in the cart for the rest of this transaction (sorted by id
+    # so two checkouts can't deadlock). A concurrent checkout of the same book now
+    # waits here and then sees the already-reduced stock, so we can't oversell.
+    book_ids = sorted({item.book_id for item in order.items})
+    book_rows = await db.execute(
+        select(Book).where(Book.id.in_(book_ids)).order_by(Book.id).with_for_update()
+    )
+    books = {b.id: b for b in book_rows.scalars().all()}
+
     total = 0.0
     for item in order.items:
-        # Re-verify stock before finalizing
-        book_res = await db.execute(select(Book).where(Book.id == item.book_id))
-        book = book_res.scalars().first()
-        
+        book = books.get(item.book_id)
+        if book is None:
+            raise HTTPException(status_code=400, detail="A book in your cart no longer exists")
         if book.stock < item.quantity:
             raise HTTPException(status_code=400, detail=f"Not enough stock for {book.title}")
-        
-        # Deduct stock (FR-1.1 requirement)
+
         book.stock -= item.quantity
         total += item.price * item.quantity
 
     # 2. Finalize Order
     order.total_price = total
     order.status = "completed"
-    
+
     await db.commit()
-    await db.refresh(order)
-    return order
+    return await _load_order(db, order.id)
 
 # FR-3.5: View Order History
 @router.get("/history", response_model=list[OrderResponse])

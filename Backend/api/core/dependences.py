@@ -27,14 +27,14 @@ async def get_current_user(
             settings.SECRET_KEY, 
             algorithms=[settings.ALGORITHM]
         )
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-    except JWTError:
+        # The subject is the immutable user id, so changing your email
+        # doesn't invalidate your own session.
+        user_id = int(payload["sub"])
+    except (JWTError, KeyError, ValueError, TypeError):
         raise credentials_exception
-        
+
     # Fetch user from database
-    result = await db.execute(select(User).where(User.email == email))
+    result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalars().first()
     
     if user is None:
