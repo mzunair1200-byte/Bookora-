@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
   icon: { marginRight: 10 },
   input: { flex: 1, fontSize: 15, color: colors.ink, height: '100%', outlineStyle: 'none' },
   hint: { fontSize: 12, color: colors.inkMuted, marginTop: 6 },
-  error: { color: colors.accent, fontWeight: '600' },
+  error: { color: colors.accentDeep, fontWeight: '600' },
 });

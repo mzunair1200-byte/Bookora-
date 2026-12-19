@@ -13,6 +13,8 @@ import {
   getStats, getAllOrders, getUsers, setAdmin, getAllBooks, createBook, updateBook, deleteBook,
   backfillCovers, errorText,
 } from '../api/admin';
+import { uploadCover } from '../api/books';
+import pickImage from '../components/pickImage';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import BookCover from '../components/BookCover';
@@ -494,6 +496,8 @@ function BookEditor({ open, book, categories, wide, onClose, onSaved, onDeleted 
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [picture, setPicture] = useState(null); // { blob, preview } chosen but not yet saved
+  const [createdId, setCreatedId] = useState(null); // set if the book saved but its picture didn't
 
   // Fill the form each time the sheet opens
   useEffect(() => {
@@ -503,7 +507,7 @@ function BookEditor({ open, book, categories, wide, onClose, onSaved, onDeleted 
       stock: String(book.stock ?? ''), category: book.category || '', isbn: book.isbn || '',
       cover_url: book.cover_url || '', description: book.description || '',
     } : EMPTY);
-    setErrors({}); setServerError(''); setConfirmDelete(false);
+    setErrors({}); setServerError(''); setConfirmDelete(false); setPicture(null); setCreatedId(null);
   }, [open, book]);
 
   const set = (k) => (v) => {
@@ -535,7 +539,13 @@ function BookEditor({ open, book, categories, wide, onClose, onSaved, onDeleted 
       cover_url: form.cover_url.trim() || null, description: form.description.trim() || null,
     };
     try {
-      const saved = isNew ? await createBook(body) : await updateBook(book.id, body);
+      const id = isNew ? createdId : book.id;
+      let saved = id ? await updateBook(id, body) : await createBook(body);
+      if (picture) {
+        // Remember the new book first, so trying again after a failed upload doesn't add it twice
+        if (isNew) setCreatedId(saved.id);
+        saved = await uploadCover(saved.id, picture.blob);
+      }
       onSaved(saved, isNew);
     } catch (e) {
       setServerError(errorText(e, "Couldn't save. Check your connection and try again."));
@@ -553,7 +563,7 @@ function BookEditor({ open, book, categories, wide, onClose, onSaved, onDeleted 
   // The preview cover follows what's typed so far
   const preview = {
     ...(book || {}), title: form.title || 'Untitled', author: form.author || 'Author',
-    category: form.category, cover_url: isUrl(form.cover_url) ? form.cover_url.trim() : null,
+    category: form.category, cover_url: picture ? picture.preview : isUrl(form.cover_url) ? form.cover_url.trim() : null,
   };
 
   return (
@@ -576,17 +586,26 @@ function BookEditor({ open, book, categories, wide, onClose, onSaved, onDeleted 
 
           <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
             <View style={styles.previewRow}>
-              <BookCover book={preview} width={72} compact style={{ borderRadius: 8 }} />
+              <BookCover key={preview.cover_url} book={preview} width={72} compact style={{ borderRadius: 8 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.previewTitle} numberOfLines={2}>{form.title || 'Untitled'}</Text>
                 <Text style={styles.rowSub} numberOfLines={1}>{form.author || 'Author'}</Text>
-                {!form.cover_url.trim() && (
+                {!picture && !form.cover_url.trim() && (
                   <Text style={styles.hint}>
                     {isNew ? 'No cover link: we look one up on Open Library when you save.' : 'No cover yet. Paste a link, or use “Find covers”.'}
                   </Text>
                 )}
               </View>
             </View>
+
+            <Button
+              type="secondary"
+              title={picture ? 'Choose a different picture' : 'Upload cover picture'}
+              onPress={async () => {
+                try { setPicture(await pickImage()); setServerError(''); } catch (e) { setServerError(e.message); }
+              }}
+              style={{ marginBottom: space.lg }}
+            />
 
             <Input label="Title" value={form.title} onChangeText={set('title')} error={errors.title} placeholder="Learning React" />
             <Input label="Author" value={form.author} onChangeText={set('author')} error={errors.author} placeholder="Alex Banks" />

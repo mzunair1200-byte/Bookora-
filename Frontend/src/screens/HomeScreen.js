@@ -9,6 +9,8 @@ import { getBooks } from '../api/books';
 import BookCard from '../components/BookCard';
 import { LinearGradient } from 'expo-linear-gradient';
 import Photo from '../components/Photo';
+import Wordmark from '../components/Wordmark';
+import FloatingCard from '../components/FloatingCard';
 import { photos } from '../theme/photos';
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
@@ -82,7 +84,7 @@ export default function HomeScreen({ navigation }) {
         <View style={[styles.inner, { maxWidth: MAX_CONTENT_WIDTH }]}>
           {/* ---- top bar */}
           <View style={styles.topBar}>
-            <Text style={styles.wordmark}>bookora<Text style={{ color: colors.accent }}>.</Text></Text>
+            <Wordmark />
             <View style={styles.topActions}>
               <IconButton icon="receipt-outline" label="Order history" onPress={() => navigation.navigate('OrderHistory')} />
               {user?.is_admin && (
@@ -105,6 +107,7 @@ export default function HomeScreen({ navigation }) {
                   )}
                 </AnimatePresence>
               </View>
+              <IconButton icon="person-circle-outline" label="Profile" onPress={() => navigation.navigate('Profile')} />
               <IconButton icon="log-out-outline" label="Log out" onPress={logout} />
             </View>
           </View>
@@ -116,36 +119,38 @@ export default function HomeScreen({ navigation }) {
             transition={spring}
             style={styles.heroWrap}
           >
-            <Photo
-              {...photos.desk}
-              focus={heroWide ? photos.desk.focus : { x: 0.6, y: 0.42 }}
-              style={[styles.hero, heroWide ? styles.heroWide : styles.heroNarrow]}
-            >
-              {/* Scrim: darkens only where the text sits (left on wide screens, bottom on phones) */}
-              <LinearGradient
-                pointerEvents="none"
-                colors={heroWide
-                  ? ['rgba(20,16,12,0.92)', 'rgba(20,16,12,0.6)', 'rgba(20,16,12,0)']
-                  : ['rgba(20,16,12,0)', 'rgba(20,16,12,0.55)', 'rgba(20,16,12,0.94)']}
-                locations={heroWide ? [0, 0.38, 0.62] : [0.25, 0.5, 0.78]}
-                start={heroWide ? { x: 0, y: 0.5 } : { x: 0.5, y: 0 }}
-                end={heroWide ? { x: 1, y: 0.5 } : { x: 0.5, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={[styles.heroText, heroWide ? styles.heroTextWide : styles.heroTextNarrow]}>
-                <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
-                <Text style={[styles.heroTitle, heroWide && styles.heroTitleWide]}>Buy the book.{'\n'}Ask the tutor.</Text>
-                <Text style={styles.heroBody}>Stuck on a chapter? Your AI tutor explains it step by step.</Text>
-                <Pressable
-                  style={({ pressed, hovered }) => [styles.heroCta, hovered && styles.heroCtaHover, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
-                  onPress={() => navigation.navigate('Chat')}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="sparkles" size={16} color={colors.ink} />
-                  <Text style={styles.heroCtaText}>Ask the AI tutor</Text>
-                </Pressable>
-              </View>
-            </Photo>
+            <FloatingCard>
+              <Photo
+                {...photos.desk}
+                focus={heroWide ? photos.desk.focus : { x: 0.6, y: 0.42 }}
+                style={[styles.hero, heroWide ? styles.heroWide : styles.heroNarrow]}
+              >
+                {/* Scrim: darkens only where the text sits (left on wide screens, bottom on phones) */}
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={heroWide
+                    ? ['rgba(20,16,12,0.92)', 'rgba(20,16,12,0.6)', 'rgba(20,16,12,0)']
+                    : ['rgba(20,16,12,0)', 'rgba(20,16,12,0.55)', 'rgba(20,16,12,0.94)']}
+                  locations={heroWide ? [0, 0.38, 0.62] : [0.25, 0.5, 0.78]}
+                  start={heroWide ? { x: 0, y: 0.5 } : { x: 0.5, y: 0 }}
+                  end={heroWide ? { x: 1, y: 0.5 } : { x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[styles.heroText, heroWide ? styles.heroTextWide : styles.heroTextNarrow]}>
+                  <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
+                  <Text style={[styles.heroTitle, heroWide && styles.heroTitleWide]}>Buy the book.{'\n'}Ask Sage.</Text>
+                  <Text style={styles.heroBody}>Stuck on a chapter? Sage, your AI tutor, explains it step by step.</Text>
+                  <Pressable
+                    style={({ pressed, hovered }) => [styles.heroCta, hovered && styles.heroCtaHover, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+                    onPress={() => navigation.navigate('Chat')}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="sparkles" size={16} color={colors.ink} />
+                    <Text style={styles.heroCtaText}>Ask Sage</Text>
+                  </Pressable>
+                </View>
+              </Photo>
+            </FloatingCard>
           </MotiView>
 
           {/* ---- search */}
@@ -225,9 +230,9 @@ export default function HomeScreen({ navigation }) {
         transition={{ ...spring, delay: 350 }}
         style={styles.fabWrap}
       >
-        <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open AI tutor">
+        <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open Bookora Sage, your AI tutor">
           <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
-          <Text style={styles.fabText}>Tutor</Text>
+          <Text style={styles.fabText}>Sage</Text>
         </Pressable>
       </MotiView>
     </SafeAreaView>
@@ -248,12 +253,11 @@ const styles = StyleSheet.create({
   inner: { width: '100%', alignSelf: 'center', paddingHorizontal: space.lg },
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.lg, paddingBottom: space.md },
-  wordmark: { fontSize: 26, fontWeight: '900', letterSpacing: -1.2, color: colors.ink },
   topActions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
   badge: {
     position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
-    backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentDeep, alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
@@ -276,7 +280,7 @@ const styles = StyleSheet.create({
   heroCtaText: { marginLeft: 6, fontWeight: '800', color: colors.ink, fontSize: 14 },
 
   search: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.pill,
+    zIndex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.pill,
     paddingHorizontal: space.lg, height: 48, marginTop: space.xl, borderWidth: 1, borderColor: colors.line,
   },
   searchInput: { flex: 1, marginLeft: space.sm, fontSize: 15, color: colors.ink, outlineStyle: 'none' },
@@ -291,8 +295,8 @@ const styles = StyleSheet.create({
 
   fabWrap: { position: 'absolute', right: 20, bottom: 26 },
   fab: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accent, paddingHorizontal: 18, paddingVertical: 13,
-    borderRadius: radius.pill, shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.accentDeep, paddingHorizontal: 18, paddingVertical: 13,
+    borderRadius: radius.pill, shadowColor: colors.accentDeep, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
   },
   fabText: { color: '#fff', fontWeight: '800', marginLeft: 8, fontSize: 15 },
 });

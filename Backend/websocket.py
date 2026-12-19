@@ -104,7 +104,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     print(f"Agent error in thread {thread_id}: {e!r}")
                     await websocket.send_json({
                         "type": "error",
-                        "message": "The tutor ran into a problem. Please try again.",
+                        "message": "Sage ran into a problem. Please try again.",
                     })
 
     except WebSocketDisconnect:
@@ -117,7 +117,7 @@ async def _run_turn(app, config: dict, user_query: str, websocket: WebSocket):
 
     await websocket.send_json({
         "type": "status", "node": "Planner",
-        "message": "Analyzing query and mapping educational plan...",
+        "message": "Reading your question…",
     })
 
     async for output in app.astream(inputs, config=config, stream_mode="updates"):
@@ -129,15 +129,15 @@ async def _run_turn(app, config: dict, user_query: str, websocket: WebSocket):
                 vector_search = state_update.get("vector_search", False)
 
                 if not search_needed:
-                    status_msg = "Casual dialog recognized. Formulating response..."
+                    status_msg = "Writing a reply…"
                 elif web_search and vector_search:
-                    status_msg = "Searching database textbooks & general web..."
+                    status_msg = "Checking the textbooks and the web…"
                 elif web_search:
-                    status_msg = "Searching technical web documentation..."
+                    status_msg = "Searching the web…"
                 elif vector_search:
-                    status_msg = "Searching academic textbook reference corpus..."
+                    status_msg = "Checking the textbooks…"
                 else:
-                    status_msg = "Planning completed."
+                    status_msg = "Thinking it through…"
 
                 await websocket.send_json({
                     "type": "status", "node": "Planner", "message": status_msg,
@@ -147,7 +147,7 @@ async def _run_turn(app, config: dict, user_query: str, websocket: WebSocket):
             elif node_name == "mcp_server":
                 await websocket.send_json({
                     "type": "status", "node": "mcp_server",
-                    "message": "Extracting rich context from local reference database...",
+                    "message": "Putting the answer together…",
                 })
 
             elif node_name == "generate":

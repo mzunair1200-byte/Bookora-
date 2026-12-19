@@ -85,5 +85,5 @@ const styles = StyleSheet.create({
   adminToggleText: { color: colors.inkSoft, fontSize: 13, fontWeight: '600', marginLeft: 4 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' },
   footerText: { color: colors.inkSoft, fontSize: 14 },
-  footerLink: { color: colors.accent, fontSize: 14, fontWeight: '800' },
+  footerLink: { color: colors.accentDeep, fontSize: 14, fontWeight: '800' },
 });

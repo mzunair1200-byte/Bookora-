@@ -13,6 +13,6 @@ class Settings(BaseSettings):
     SQL_ECHO: bool = False  # set SQL_ECHO=true in .env to log every SQL statement
     COVER_LOOKUP: bool = True  # look up missing book covers on Open Library
 
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env")
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
 settings = Settings()

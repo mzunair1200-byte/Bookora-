@@ -9,6 +9,7 @@ import { getWsUrl, getToken } from '../api/client';
 import { getItem, setItem, removeItem } from '../api/storage';
 import { AuthContext } from '../context/AuthContext';
 import { ScreenHeader, IconButton } from '../components/ui';
+import RichText from '../components/RichText';
 import { colors, radius, space, tabular, easeOut } from '../theme';
 
 const WS_UNAUTHORIZED = 4401;          // server close code: bad/expired token, don't retry
@@ -16,9 +17,16 @@ const MAX_RETRY_DELAY_MS = 15000;
 const MAX_LEN = 2000;                   // the server rejects longer messages
 const EASE_OUT = Easing.bezier(...easeOut);
 const STARTERS = [
-  'Explain closures in JavaScript',
-  'How does a transformer model work?',
-  'Where do I start with Blender?',
+  { icon: 'logo-react', topic: 'React', ask: 'What is a React hook?' },
+  { icon: 'server-outline', topic: 'FastAPI', ask: 'Why does FastAPI use type hints?' },
+  { icon: 'language-outline', topic: 'Language AI', ask: 'How does a transformer model work?' },
+  { icon: 'code-slash-outline', topic: 'JavaScript', ask: 'Explain closures in JavaScript' },
+];
+// One tap to study the last answer a different way
+const STUDY = [
+  { icon: 'bulb-outline', label: 'Simpler', ask: 'Explain that more simply.' },
+  { icon: 'flask-outline', label: 'Example', ask: 'Give me an example of that.' },
+  { icon: 'help-circle-outline', label: 'Quiz me', ask: 'Quiz me on this, one question at a time.' },
 ];
 
 let nextId = 0;
@@ -196,7 +204,7 @@ export default function ChatScreen({ navigation }) {
           accessibilityRole="alert"
         >
           <Ionicons name="alert-circle" size={18} color={colors.warning} />
-          <Text style={styles.errorText}>{item.text || 'The tutor hit a problem.'}</Text>
+          <Text style={styles.errorText}>{item.text || 'Sage hit a problem.'}</Text>
           <Pressable onPress={retryLast} disabled={!isConnected || waiting} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry question">
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
@@ -218,8 +226,18 @@ export default function ChatScreen({ navigation }) {
         {!isUser && (firstOfGroup ? <TutorAvatar /> : <View style={styles.avatarSpace} />)}
         <View style={{ flexShrink: 1, alignItems: isUser ? 'flex-end' : 'flex-start' }}>
           <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
-            <Text style={[styles.messageText, isUser ? styles.userText : styles.aiText]} selectable>{item.text}</Text>
+            {isUser
+              ? <Text style={[styles.messageText, styles.userText]} selectable>{item.text}</Text>
+              : <RichText text={item.text} />}
           </View>
+          {!isUser && (
+            <View style={styles.tools}>
+              {index === lastAiIndex && !waiting && STUDY.map((s) => (
+                <Tool key={s.label} icon={s.icon} label={s.label} onPress={() => sendMessage(s.ask)} disabled={!isConnected} />
+              ))}
+              {Platform.OS === 'web' && <CopyTool text={item.text} />}
+            </View>
+          )}
           {showChips && (
             <View style={styles.chipRow}>
               {item.followUps.map((q, i) => (
@@ -242,7 +260,7 @@ export default function ChatScreen({ navigation }) {
         <View style={styles.headerId}>
           <TutorAvatar size={32} />
           <View style={{ marginLeft: 10 }}>
-            <Text style={styles.headerTitle} accessibilityRole="header">AI Tutor</Text>
+            <Text style={styles.headerTitle} accessibilityRole="header">Bookora Sage</Text>
             <View style={styles.stateRow}>
               <View style={[styles.stateDot, { backgroundColor: state === 'online' ? colors.success : colors.warning }]} />
               <Text style={styles.stateText}>{STATE_TEXT[state]}</Text>
@@ -290,7 +308,7 @@ export default function ChatScreen({ navigation }) {
               style={[styles.input, Platform.OS === 'web' && styles.inputWeb, { height: inputHeight }]}
               onContentSizeChange={(e) => setInputHeight(Math.max(44, Math.min(132, Math.ceil(e.nativeEvent.contentSize.height))))}
               numberOfLines={1}
-              placeholder={isConnected ? 'Ask the tutor anything…' : 'Connecting…'}
+              placeholder={isConnected ? 'Ask Sage anything…' : 'Connecting…'}
               placeholderTextColor={colors.inkMuted}
               value={inputText}
               onChangeText={setInputText}
@@ -364,23 +382,78 @@ function Chip({ text, onPress, disabled, delay = 0 }) {
   );
 }
 
-/** Empty thread: says what the tutor is for and gives three one-tap starting points. */
+/** Small pill under an answer. */
+function Tool({ icon, label, onPress, disabled }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed, hovered }) => [styles.tool, (pressed || hovered) && styles.toolActive]}
+    >
+      <Ionicons name={icon} size={15} color={colors.inkSoft} />
+      <Text style={styles.toolText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function CopyTool({ text }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(text).then(() => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }).catch(() => {});
+  return <Tool icon={copied ? 'checkmark' : 'copy-outline'} label={copied ? 'Copied' : 'Copy'} onPress={copy} />;
+}
+
+/** Empty thread: says who Sage is and gives a one-tap starting point for each subject. */
 function Welcome({ name, onPick, disabled }) {
   return (
-    <MotiView
-      from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }}
-      transition={{ type: 'timing', duration: 300, easing: EASE_OUT }}
-      style={styles.welcome}
-    >
-      <TutorAvatar size={56} />
-      <Text style={styles.welcomeTitle}>{name ? `Hi ${name}, what are you reading?` : 'What are you reading?'}</Text>
+    <View style={styles.welcome}>
+      {/* the mark hovers, with a halo that breathes under it */}
+      <View style={styles.orbWrap}>
+        <MotiView
+          from={{ scale: 0.9, opacity: 0.7 }} animate={{ scale: 1.35, opacity: 0 }}
+          transition={{ type: 'timing', duration: 2200, loop: true, repeatReverse: false }}
+          style={styles.halo}
+        />
+        <MotiView
+          from={{ translateY: 3 }} animate={{ translateY: -5 }}
+          transition={{ type: 'timing', duration: 1800, loop: true, repeatReverse: true }}
+        >
+          <TutorAvatar size={72} />
+        </MotiView>
+      </View>
+      <Text style={styles.welcomeTitle}>{name ? `Hi ${name}, I’m Sage.` : 'Hi, I’m Sage.'}</Text>
       <Text style={styles.welcomeBody}>
-        Ask about any chapter or idea. I search your library and the web, then explain it step by step.
+        Ask about any chapter or idea. I check my textbooks and the web, then explain it step by step.
       </Text>
       <View style={styles.starters}>
-        {STARTERS.map((q, i) => <Chip key={q} text={q} delay={120 + i * 50} onPress={() => onPick(q)} disabled={disabled} />)}
+        {STARTERS.map((s, i) => (
+          <MotiView
+            key={s.topic}
+            from={{ opacity: 0, translateY: 14 }} animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 320, easing: EASE_OUT, delay: 150 + i * 80 }}
+            style={styles.starterCell}
+          >
+            <Pressable
+              onPress={() => onPick(s.ask)}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask: ${s.ask}`}
+              style={({ pressed, hovered }) => [styles.starter, (pressed || hovered) && styles.chipHover]}
+            >
+              <View style={styles.starterTop}>
+                <Ionicons name={s.icon} size={16} color={colors.accentDeep} />
+                <Text style={styles.starterTopic}>{s.topic}</Text>
+              </View>
+              <Text style={styles.starterAsk}>{s.ask}</Text>
+            </Pressable>
+          </MotiView>
+        ))}
       </View>
-    </MotiView>
+    </View>
   );
 }
 
@@ -430,7 +503,18 @@ const styles = StyleSheet.create({
   welcome: { alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.xl },
   welcomeTitle: { fontSize: 24, lineHeight: 29, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, textAlign: 'center', marginTop: space.lg },
   welcomeBody: { fontSize: 15, lineHeight: 22, color: colors.inkSoft, textAlign: 'center', marginTop: space.sm, maxWidth: 380 },
-  starters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: space.xl },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.xl, width: '100%', maxWidth: 520 },
+  starterCell: { flexGrow: 1, flexBasis: 220 },
+  starter: { flexGrow: 1, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  starterTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  starterTopic: { fontSize: 13, fontWeight: '800', color: colors.accentDeep },
+  starterAsk: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.ink },
+  orbWrap: { width: 104, height: 104, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: 72, height: 72, borderRadius: 36, backgroundColor: colors.accentSoft },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 10, borderRadius: 16 },
+  toolActive: { backgroundColor: '#EBE6DD' },
+  toolText: { fontSize: 13, fontWeight: '700', color: colors.inkSoft },
 
   composerWrap: { ...COLUMN, paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.sm },
   composer: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.card, borderRadius: 26, borderWidth: 1, borderColor: colors.line, paddingLeft: space.lg, padding: 5 },
