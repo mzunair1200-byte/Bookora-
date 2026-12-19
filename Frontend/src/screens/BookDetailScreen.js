@@ -112,7 +112,7 @@ export default function BookDetailScreen({ route, navigation }) {
             <Enter delay={320}>
               <Pressable style={styles.tutorCard} onPress={() => navigation.navigate('Chat')} accessibilityRole="button">
                 <Ionicons name="sparkles" size={18} color={colors.accent} />
-                <Text style={styles.tutorText}>Questions about this topic? Ask the AI tutor</Text>
+                <Text style={styles.tutorText}>Questions about this topic? Ask Sage, your AI tutor</Text>
                 <Ionicons name="arrow-forward" size={16} color={colors.ink} />
               </Pressable>
             </Enter>

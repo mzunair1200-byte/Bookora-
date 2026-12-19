@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import { getItem, setItem, removeItem } from '../api/storage';
-import { loginUser, getMe } from '../api/auth';
+import { loginUser, getMe, updateMe } from '../api/auth';
 
 export const AuthContext = createContext();
 
@@ -38,13 +38,19 @@ export const AuthProvider = ({ children }) => {
     await loadUser();
   };
 
+  const updateProfile = async (changes) => {
+    const saved = await updateMe(changes);
+    setUser(saved);
+    return saved;
+  };
+
   const logout = async () => {
     await removeToken();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );

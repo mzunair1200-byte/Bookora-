@@ -25,3 +25,8 @@ export const getMe = async () => {
   const response = await apiClient.get('/auth/me');
   return response.data;
 };
+
+export const updateMe = async (changes) => {
+  const response = await apiClient.put('/auth/me', changes);
+  return response.data;
+};

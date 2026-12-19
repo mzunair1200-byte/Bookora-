@@ -107,6 +107,7 @@ export default function HomeScreen({ navigation }) {
                   )}
                 </AnimatePresence>
               </View>
+              <IconButton icon="person-circle-outline" label="Profile" onPress={() => navigation.navigate('Profile')} />
               <IconButton icon="log-out-outline" label="Log out" onPress={logout} />
             </View>
           </View>
@@ -137,15 +138,15 @@ export default function HomeScreen({ navigation }) {
                 />
                 <View style={[styles.heroText, heroWide ? styles.heroTextWide : styles.heroTextNarrow]}>
                   <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
-                  <Text style={[styles.heroTitle, heroWide && styles.heroTitleWide]}>Buy the book.{'\n'}Ask the tutor.</Text>
-                  <Text style={styles.heroBody}>Stuck on a chapter? Your AI tutor explains it step by step.</Text>
+                  <Text style={[styles.heroTitle, heroWide && styles.heroTitleWide]}>Buy the book.{'\n'}Ask Sage.</Text>
+                  <Text style={styles.heroBody}>Stuck on a chapter? Sage, your AI tutor, explains it step by step.</Text>
                   <Pressable
                     style={({ pressed, hovered }) => [styles.heroCta, hovered && styles.heroCtaHover, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
                     onPress={() => navigation.navigate('Chat')}
                     accessibilityRole="button"
                   >
                     <Ionicons name="sparkles" size={16} color={colors.ink} />
-                    <Text style={styles.heroCtaText}>Ask the AI tutor</Text>
+                    <Text style={styles.heroCtaText}>Ask Sage</Text>
                   </Pressable>
                 </View>
               </Photo>
@@ -229,9 +230,9 @@ export default function HomeScreen({ navigation }) {
         transition={{ ...spring, delay: 350 }}
         style={styles.fabWrap}
       >
-        <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open AI tutor">
+        <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open Bookora Sage, your AI tutor">
           <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
-          <Text style={styles.fabText}>Tutor</Text>
+          <Text style={styles.fabText}>Sage</Text>
         </Pressable>
       </MotiView>
     </SafeAreaView>

@@ -33,7 +33,7 @@ const EXAMPLES = [
 ];
 
 const FAQ = [
-  ['What can I ask the tutor?', 'Anything you are studying. It has React, FastAPI and natural language processing textbooks to draw on, and it can search the web for other topics.'],
+  ['What can I ask Sage, the tutor?', 'Anything you are studying. It has React, FastAPI and natural language processing textbooks to draw on, and it can search the web for other topics.'],
   ['Do I need to buy a book first?', 'No. Create an account and the tutor is there from the start.'],
   ['Does the tutor read the book I bought?', 'Not yet. It answers from its own reference textbooks and from the web, so name the topic or paste the sentence you are stuck on.'],
   ['Will it remember what I asked?', 'Yes. Your chat is still there when you come back on the same device, so follow-ups like “give me an example” work. Start a new one whenever you like.'],

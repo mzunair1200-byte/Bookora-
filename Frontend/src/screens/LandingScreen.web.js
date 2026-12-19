@@ -216,11 +216,22 @@ button.bk-mark { font-family:inherit; color:inherit; background:none; border:0; 
 /* sections below rise into place as they scroll into view; browsers without scroll timelines just show them */
 @supports (animation-timeline: view()) {
   .bk-demo > *, .bk-subjects li, .bk-shelf li, .bk-faq > *, .bk-end > * {
-    animation:bk-reveal linear both; animation-timeline:view(); animation-range:entry 0% entry 70%; }
+    animation:bk-reveal linear both; animation-timeline:view(); animation-range:entry 0% cover 32%; }
 }
-@keyframes bk-reveal { from { opacity:0; translate:0 40px; scale:.96; } }
+@keyframes bk-reveal { from { opacity:0; translate:0 90px; scale:.9; } }
+/* shelf books hover in the air, each a little out of step */
+.bk-book .bk-tilt > * { display:block; animation:bk-float 2.6s ease-in-out infinite alternate; }
+.bk-shelf li:nth-child(3n+2) .bk-tilt > * { animation-delay:-.9s; }
+.bk-shelf li:nth-child(3n) .bk-tilt > * { animation-delay:-1.8s; }
+@keyframes bk-float { from { translate:0 5px; } to { translate:0 -9px; } }
+.bk-bar { animation:bk-drop .6s cubic-bezier(.32,.72,0,1) backwards; }
+@keyframes bk-drop { from { opacity:0; translate:0 -100%; } }
+/* a soft pulse draws the eye to the main action */
+.bk-big { animation:bk-glow 2.4s ease-out infinite; }
+.bk-step:first-child > button.bk-big { animation:bk-rise .7s cubic-bezier(.32,.72,0,1) .24s backwards, bk-glow 2.4s ease-out 1s infinite; }
+@keyframes bk-glow { 0% { box-shadow:0 0 0 0 rgba(224,86,42,.55); } 70%, 100% { box-shadow:0 0 0 18px rgba(224,86,42,0); } }
 @media (prefers-reduced-motion: reduce) {
   .bk-step, .bk-tilt, .bk-btn { transition:none; transform:none; }
-  .bk-step:first-child > *, .bk-canvas::before, .bk-demo > *, .bk-subjects li, .bk-shelf li, .bk-faq > *, .bk-end > * { animation:none; }
+  .bk-step:first-child > *, .bk-step:first-child > button.bk-big, .bk-big, .bk-bar, .bk-book .bk-tilt > *, .bk-canvas::before, .bk-demo > *, .bk-subjects li, .bk-shelf li, .bk-faq > *, .bk-end > * { animation:none; }
 }
 `;
