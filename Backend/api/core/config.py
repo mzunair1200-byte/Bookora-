@@ -1,0 +1,16 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "AI Bookstore"
+    DATABASE_URL: str
+    SECRET_KEY: str
+    ADMIN_SECRET: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
+
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env")
+
+settings = Settings()

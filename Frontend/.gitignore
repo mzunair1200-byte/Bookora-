@@ -1,0 +1,30 @@
+# Expo
+.expo/
+dist/
+web-build/
+
+# Native (only if using Prebuild/Continuous Native Generation)
+ios/
+android/
+
+# Dependencies
+node_modules/
+
+# Local Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
