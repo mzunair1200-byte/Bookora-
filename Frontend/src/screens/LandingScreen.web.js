@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Canvas } from '../components/book3d/fiber';
 import OpeningBook from '../components/book3d/OpeningBook';
 import BookCover from '../components/BookCover';
+import { TutorDemo, Subjects, Faq, SECTIONS_CSS } from '../components/LandingSections';
 import { apiClient } from '../api/client';
 import { colors, money } from '../theme';
 
@@ -42,7 +43,7 @@ export default function LandingScreen({ navigation }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <style>{CSS}</style>
+      <style>{CSS + SECTIONS_CSS}</style>
       <div className="bk" onScroll={onScroll}>
         <header className={`bk-bar ${past ? 'solid' : ''}`}>
           <span className="bk-mark">bookora<i>.</i></span>
@@ -72,6 +73,10 @@ export default function LandingScreen({ navigation }) {
           </div>
         </section>
 
+        <TutorDemo onJoin={join} />
+
+        {books.length > 0 && <Subjects books={books} onPick={join} />}
+
         {books.length > 0 && (
           <section className="bk-shelf">
             <h2>On the shelf now</h2>
@@ -88,6 +93,8 @@ export default function LandingScreen({ navigation }) {
             </ul>
           </section>
         )}
+
+        <Faq />
 
         <section className="bk-end">
           <h2>Pick your first book.</h2>
