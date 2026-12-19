@@ -98,7 +98,7 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
   (so the masonry never shifts when images load), varied for generated ones. Ratio drives masonry heights.
 - **Schema changes:** no Alembic. `api/db/migrate.py` runs at startup and adds new *nullable* columns to old
   databases (ALTER TABLE ADD COLUMN). Anything bigger needs a real migration tool.
-- **Home:** masonry grid (2/3/4 columns by width, items go to the shortest column), hero with 3D book,
+- **Home:** masonry grid (2/3/4 columns by width, items go to the shortest column), photo hero (Blender render),
   debounced search, category pills (from the unfiltered catalog), quick-add "+" on pins, floating Tutor button.
 - **Motion: Moti** (Framer-Motion-style API on Reanimated 4; it uses framer-motion internally for
   AnimatePresence). Framer Motion itself is web-only, so don't import it directly in screens.
@@ -134,6 +134,20 @@ details, motion -> verify frame by frame. Its capture scripts need
 `npm install --prefix .agents/skills/charles-polish/scripts` (Playwright + sharp).
 For the Expo web app, capture motion with Playwright's virtual clock (`page.clock.install()`, then
 `runFor(1000/60)` + screenshot per frame) and run `scripts/frame-diff.mjs <frames dir>` on the folder.
+
+### Photos (Blender renders)
+- `Blender/make_scenes.py` renders two photoreal scenes in Cycles, fully procedural (no downloaded
+  textures): `desk` (book stack + mug on walnut, blind-striped window light; Home hero) and `shelf`
+  (row of spines; Login/Register panel). `--preview` = quick low-res check, `--only=desk|shelf`.
+  ~5 min per scene on 4 CPU cores. Then `python Blender/export_images.py` writes progressive JPEGs at two
+  widths to `Frontend/assets/images` and prints each photo's average colour.
+- `src/theme/photos.js` lists each photo: sources (small/large), `smallWidth`, `aspect`, `focus` (subject
+  point to keep in frame), `tint` (average colour, shown before load).
+- `components/Photo.js` = cover-fit image with a focal point (RN has no object-position), picks the large
+  file when the drawn image needs more pixels than the small one has, fades in over its tint. Put text on
+  it only over a `LinearGradient` scrim.
+- Home hero: text left over a horizontal scrim on wide screens, bottom over a vertical scrim on phones.
+  The 3D R3F book now lives on BookDetail only (the Blender model, recoloured per book).
 
 ### 3D book (Blender)
 - Source: `Blender/make_book.py` builds the hardcover with bpy and exports

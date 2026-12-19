@@ -7,7 +7,9 @@ import { MotiView, AnimatePresence } from 'moti';
 import { Ionicons } from '@expo/vector-icons';
 import { getBooks } from '../api/books';
 import BookCard from '../components/BookCard';
-import Book3D from '../components/book3d/Book3D';
+import { LinearGradient } from 'expo-linear-gradient';
+import Photo from '../components/Photo';
+import { photos } from '../theme/photos';
 import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
 import { coverFor } from '../theme/covers';
@@ -68,6 +70,7 @@ export default function HomeScreen({ navigation }) {
   const colWidth = (contentW - GAP * (columns - 1)) / columns;
   const cols = useMemo(() => masonry(books, columns, colWidth), [books, columns, colWidth]);
   const firstName = (user?.full_name || '').split(' ')[0];
+  const heroWide = contentW >= 700; // text beside the subject; below it on phones
 
   return (
     <SafeAreaView style={styles.container}>
@@ -106,24 +109,43 @@ export default function HomeScreen({ navigation }) {
             </View>
           </View>
 
-          {/* ---- hero: tutor pitch + floating 3D book */}
+          {/* ---- hero: a full-bleed photo (Blender render) with the tutor pitch over its dark side */}
           <MotiView
             from={{ opacity: 0, translateY: 14 }}
             animate={{ opacity: 1, translateY: 0 }}
             transition={spring}
-            style={styles.hero}
+            style={styles.heroWrap}
           >
-            <View style={styles.heroText}>
-              <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
-              <Text style={styles.heroTitle}>Buy the book.{'\n'}Ask the tutor.</Text>
-              <Text style={styles.heroBody}>Stuck on a chapter? Your AI tutor explains it step by step.</Text>
-              <Pressable style={styles.heroCta} onPress={() => navigation.navigate('Chat')} accessibilityRole="button">
-                <Ionicons name="sparkles" size={16} color={colors.ink} />
-                <Text style={styles.heroCtaText}>Ask the AI tutor</Text>
-              </Pressable>
-            </View>
-            {/* fixed warm palette so the book always pops against the dark hero */}
-            <Book3D color="#E9C46A" accent="#E4572E" style={styles.heroBook} />
+            <Photo
+              {...photos.desk}
+              focus={heroWide ? photos.desk.focus : { x: 0.6, y: 0.42 }}
+              style={[styles.hero, heroWide ? styles.heroWide : styles.heroNarrow]}
+            >
+              {/* Scrim: darkens only where the text sits (left on wide screens, bottom on phones) */}
+              <LinearGradient
+                pointerEvents="none"
+                colors={heroWide
+                  ? ['rgba(20,16,12,0.92)', 'rgba(20,16,12,0.6)', 'rgba(20,16,12,0)']
+                  : ['rgba(20,16,12,0)', 'rgba(20,16,12,0.55)', 'rgba(20,16,12,0.94)']}
+                locations={heroWide ? [0, 0.38, 0.62] : [0.25, 0.5, 0.78]}
+                start={heroWide ? { x: 0, y: 0.5 } : { x: 0.5, y: 0 }}
+                end={heroWide ? { x: 1, y: 0.5 } : { x: 0.5, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={[styles.heroText, heroWide ? styles.heroTextWide : styles.heroTextNarrow]}>
+                <Text style={styles.heroKicker}>{firstName ? `Hi ${firstName}` : 'Welcome'}</Text>
+                <Text style={[styles.heroTitle, heroWide && styles.heroTitleWide]}>Buy the book.{'\n'}Ask the tutor.</Text>
+                <Text style={styles.heroBody}>Stuck on a chapter? Your AI tutor explains it step by step.</Text>
+                <Pressable
+                  style={({ pressed, hovered }) => [styles.heroCta, hovered && styles.heroCtaHover, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+                  onPress={() => navigation.navigate('Chat')}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="sparkles" size={16} color={colors.ink} />
+                  <Text style={styles.heroCtaText}>Ask the AI tutor</Text>
+                </Pressable>
+              </View>
+            </Photo>
           </MotiView>
 
           {/* ---- search */}
@@ -235,20 +257,23 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
 
-  hero: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.ink, borderRadius: radius.xl,
-    paddingLeft: space.xl, paddingVertical: space.xl, marginTop: space.sm, overflow: 'hidden', minHeight: 210,
-  },
-  heroText: { flex: 1, paddingRight: space.sm },
+  heroWrap: { marginTop: space.sm },
+  hero: { borderRadius: radius.xl },
+  heroWide: { height: 420, justifyContent: 'center' },
+  heroNarrow: { height: 440, justifyContent: 'flex-end' },
+  heroText: { padding: space.xl },
+  heroTextWide: { maxWidth: 440, paddingLeft: 48 },
+  heroTextNarrow: { paddingBottom: space.xl },
+  heroTitleWide: { fontSize: 44, lineHeight: 46, letterSpacing: -1.4 },
   heroKicker: { color: '#E9C46A', fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1 },
   heroTitle: { color: '#fff', fontSize: 26, lineHeight: 30, fontWeight: '900', letterSpacing: -0.8, marginTop: 6 },
-  heroBody: { color: 'rgba(255,255,255,0.72)', fontSize: 14, lineHeight: 20, marginTop: 8, maxWidth: 320 },
+  heroBody: { color: 'rgba(255,255,255,0.82)', fontSize: 15, lineHeight: 22, marginTop: 10, maxWidth: 340 },
   heroCta: {
     flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: '#fff',
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, marginTop: 14,
+    paddingHorizontal: 18, height: 44, borderRadius: radius.pill, marginTop: 18,
   },
+  heroCtaHover: { backgroundColor: '#F1ECE3' },
   heroCtaText: { marginLeft: 6, fontWeight: '800', color: colors.ink, fontSize: 14 },
-  heroBook: { width: 130, height: 190 },
 
   search: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: radius.pill,

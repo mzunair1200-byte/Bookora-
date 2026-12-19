@@ -69,3 +69,6 @@ chat_history/
 Thumbs.db
 *.blend1
 .agents/skills/*/scripts/node_modules/
+
+# Blender: raw renders are rebuilt by make_scenes.py; the app ships the JPEGs in Frontend/assets/images
+Blender/renders/
