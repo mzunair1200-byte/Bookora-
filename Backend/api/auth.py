@@ -1,3 +1,4 @@
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,9 +25,12 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     hashed_pw = get_password_hash(user_in.password)
     
     # 3. Create the new User object
-    is_admin = False
-    if user_in.admin_secret and user_in.admin_secret == settings.ADMIN_SECRET:
-        is_admin = True
+    # Admin sign-up only works when ADMIN_SECRET is set and matches exactly
+    # (compare_digest: same speed for right and wrong guesses, so no timing leak)
+    is_admin = bool(
+        settings.ADMIN_SECRET and user_in.admin_secret
+        and secrets.compare_digest(user_in.admin_secret.encode(), settings.ADMIN_SECRET.encode())
+    )
         
     new_user = User(
         email=user_in.email,

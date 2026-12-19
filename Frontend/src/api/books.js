@@ -10,8 +10,6 @@ export const getBookDetail = async (id) => {
   return response.data;
 };
 
-export const createBook = async (book) => (await apiClient.post('/books/', book)).data;
-
 export const uploadCover = async (id, blob) => {
   const form = new FormData();
   form.append('file', blob, 'cover.jpg');

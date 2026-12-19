@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "AI Bookstore"
     DATABASE_URL: str
     SECRET_KEY: str
-    ADMIN_SECRET: str
+    ADMIN_SECRET: str = ""  # empty = admin sign-up disabled; use make_admin.py instead
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
     SQL_ECHO: bool = False  # set SQL_ECHO=true in .env to log every SQL statement

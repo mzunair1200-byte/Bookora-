@@ -7,6 +7,7 @@ from api.db.base import Base
 from api.auth import router as auth_router
 from api.books import router as book_router
 from api.order import router as order_router
+from api.admin import router as admin_router
 from websocket import router as websocket_router
 
 
@@ -50,4 +51,5 @@ async def root():
 app.include_router(auth_router)
 app.include_router(book_router)
 app.include_router(order_router)
+app.include_router(admin_router)
 app.include_router(websocket_router)

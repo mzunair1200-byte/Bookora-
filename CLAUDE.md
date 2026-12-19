@@ -7,11 +7,13 @@ that talks to tools over MCP. Read this first so you don't have to re-explore th
 
 ```
 Backend/
+  make_admin.py          CLI: `python make_admin.py you@example.com [--revoke]`, `--list`
   main.py                FastAPI app; lifespan creates tables + starts the MCP tool client
   websocket.py           /ws/chat: auth handshake, then streams tutor graph updates (status -> response/error)
   api/
     auth.py              /auth/register, /login, /me (GET, PUT)
-    books.py             /books (public list/search/detail; admin-only create + /export/raw)
+    books.py             /books (public list/search/detail; admin-only create, PATCH, DELETE, covers/backfill, /export/raw)
+    admin.py             /admin/stats, /admin/orders, /admin/users, PATCH /admin/users/{id} (role) — all admin-only
     order.py             /orders/cart (GET/POST, PATCH+DELETE /cart/{book_id}), /checkout, /history ("pending" order == the cart)
     core/                config.py (pydantic Settings), security.py (bcrypt, JWT), dependences.py (get_current_user/admin)
     db/                  async SQLAlchemy engine/session (session.py), Base (base.py)
@@ -57,7 +59,13 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
   `HomeScreen` badge = `cartCount`. All `/orders/cart*` endpoints return the same shape.
 
 - **Auth:** JWT whose `sub` is the **user id** (not email, so changing email keeps the session).
-  Admin accounts are created by passing `admin_secret` to `/auth/register`.
+- **Admins:** `is_admin` is read from the DB on every request, so promoting/demoting works with the user's
+  existing token (the app's `user` object updates on next app load). Three ways to get one:
+  1. `python make_admin.py you@example.com` (first admin; Docker: `docker compose exec backend python make_admin.py …`),
+  2. an existing admin taps "Make admin" on the dashboard's People tab,
+  3. register with `admin_secret` == `ADMIN_SECRET` (constant-time compare; empty `ADMIN_SECRET` disables it).
+  Admins can't change their own role (no lock-out). A book that's been ordered can't be deleted (409; set stock 0);
+  deleting an unsold one also drops it from pending carts. PATCH refuses blanking title/author/price/category/stock.
 - **Cart = an Order with `status="pending"`.** Checkout flips it to `completed`, deducts stock, and
   locks the book rows (`with_for_update`) so two buyers can't oversell the last copy.
 - **Async SQLAlchemy gotcha:** never return an ORM object whose relationship wasn't eagerly loaded.
@@ -109,7 +117,8 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
   `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`;
   `TINT_MATERIALS` maps Blender material names to the book's cover colours (see 3D book section). `metro.config.js` already bundles .glb.
 - **Restyled:** Home, BookCard, BookDetail, Login, Register (shared `AuthLayout`), Cart, Orders, Chat, plus
-  themed `Input` and `Button`. Still the old indigo mock: AdminDashboard (static numbers, no real actions).
+  themed `Input` and `Button`, and AdminDashboard (stats strip with revenue hero, "Running low", tabs Books / Orders /
+  People, book editor = centred modal on wide / bottom sheet on phone, toast after actions; `api/admin.js` + `errorText()`).
 - **Shared UI (`components/ui.js`):** `ScreenHeader` (pass `maxWidth` to align with the content column),
   `IconButton` (44pt target), `EmptyState`, `Notice` (inline error/warning), `Skeleton` + `useDelayed(loading, 300)`
   (skeleton only if loading lasts > 300ms). Theme also exports `tabular` (fixed-width digits for prices), `money()`,
