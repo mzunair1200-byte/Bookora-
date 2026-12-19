@@ -1,33 +1,13 @@
 import React, { createContext, useState, useEffect } from 'react';
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { getItem, setItem, removeItem } from '../api/storage';
 import { loginUser, getMe } from '../api/auth';
 
 export const AuthContext = createContext();
 
-// Helper for cross-platform token storage
-const setToken = async (token) => {
-  if (Platform.OS === 'web') {
-    localStorage.setItem('token', token);
-  } else {
-    await SecureStore.setItemAsync('token', token);
-  }
-};
-
-const getToken = async () => {
-  if (Platform.OS === 'web') {
-    return localStorage.getItem('token');
-  }
-  return await SecureStore.getItemAsync('token');
-};
-
-const removeToken = async () => {
-  if (Platform.OS === 'web') {
-    localStorage.removeItem('token');
-  } else {
-    await SecureStore.deleteItemAsync('token');
-  }
-};
+// Token storage (SecureStore on devices, localStorage on web)
+const setToken = (token) => setItem('token', token);
+const getToken = () => getItem('token');
+const removeToken = () => removeItem('token');
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);

@@ -10,6 +10,11 @@ RUN npm install
 # Copy the rest of the application
 COPY . .
 
+# The API URL is baked into the bundle at build time (Expo inlines EXPO_PUBLIC_* vars).
+# It's the URL the *browser* uses, so it's the host-published backend port, not `backend:8000`.
+ARG EXPO_PUBLIC_API_URL=http://localhost:8000
+ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
+
 # Build the web app for production
 # This command will output to the 'dist' directory
 RUN npx expo export -p web

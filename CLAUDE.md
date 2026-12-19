@@ -8,7 +8,7 @@ that talks to tools over MCP. Read this first so you don't have to re-explore th
 ```
 Backend/
   main.py                FastAPI app; lifespan creates tables + starts the MCP tool client
-  websocket.py           /ws/chat: streams tutor graph updates (status -> response) as JSON
+  websocket.py           /ws/chat: auth handshake, then streams tutor graph updates (status -> response/error)
   api/
     auth.py              /auth/register, /login, /me (GET, PUT)
     books.py             /books (public list/search/detail; admin-only create + /export/raw)
@@ -34,9 +34,11 @@ docker-compose.yml       postgres + backend + frontend(nginx)
 ```bash
 # Backend (from Backend/). Needs Backend/.env, copy .env.example and fill it in.
 uvicorn main:app --reload
-python -m pytest -q                 # API tests, no Groq/Tavily keys or Postgres needed (in-memory SQLite)
+python -m pytest -q                 # API + WebSocket tests; no Groq/Tavily keys or Postgres needed
+                                    # (SQLite; the tutor graph is faked in tests/test_websocket.py)
 
-# Frontend (from Frontend/)
+# Frontend (from Frontend/). Copy .env.example to .env and set EXPO_PUBLIC_API_URL
+# (your PC's LAN IP for a real phone). Restart expo after changing it.
 npm install && npx expo start --web
 
 # Everything
@@ -59,6 +61,18 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **Tutor flow:** WebSocket receives text -> `Planner` decides web/vector/no search -> `mcp_server`
   node calls the tool -> `generate` returns a JSON string (`thought_process`, `educational_response`,
   `suggested_follow_ups`, `improvements`). Chat memory is an `AsyncSqliteSaver` DB keyed by `thread_id`.
+- **Chat WebSocket protocol** (`Backend/websocket.py`):
+  1. client opens `/ws/chat`, first message is `{"type":"auth","token":<JWT>,"thread_id":<saved id or omitted>}`
+     (token in a message, not the URL, so it stays out of access logs). Bad token -> close code **4401** (client must not retry).
+  2. server replies `{"type":"connection_established","thread_id","history":[{role:"user"|"ai",text}]}`.
+  3. then plain-text questions -> `status`* -> `response` (`educational_response`, `suggested_follow_ups`, ...) or `error`.
+  Checkpoint thread is `user<id>:<thread_id>`, so users can't read each other's chats. Agent errors send
+  `error` and keep the socket open. Messages are capped at 2000 chars.
+- **ChatScreen:** saves `thread_id` per user (`chat_thread_<userId>`) so history survives reconnects/restarts,
+  auto-reconnects with backoff (1s -> 15s), shows follow-up chips on the latest answer, banner on 4401 -> logout.
+- **Frontend config:** `Frontend/src/api/client.js` reads `EXPO_PUBLIC_API_URL` (fallbacks: 10.0.2.2 on Android
+  emulator, 127.0.0.1 otherwise). Docker builds bake it in via the `EXPO_PUBLIC_API_URL` build arg
+  (`PUBLIC_API_URL` in compose). `src/api/storage.js` = SecureStore on device / localStorage on web.
 - `main.py` imports the agent, so it needs the Groq/Tavily keys and the FAISS index. Tests avoid this by
   building a small app from the routers only (`tests/conftest.py`).
 
@@ -75,11 +89,9 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 
 ## Known gaps / roadmap
 
-- `/ws/chat` is unauthenticated and trusts a client `thread_id`; frontend doesn't send one on reconnect.
 - Planner only sees the current query (no history); when both search flags are set only web search runs;
   `vector_search` only uses the first returned chunk; prompt history grows unbounded.
 - Tutor isn't connected to the catalog yet (idea: a `search_catalog` MCP tool + recommend/buy from chat).
-- Frontend API URL is hardcoded in `Frontend/src/api/client.js` (move to `EXPO_PUBLIC_API_URL`).
-- Frontend ignores `suggested_follow_ups` from the tutor.
+- Restored chat history doesn't keep follow-up chips (only text is replayed).
 - Hardcoded DB password in compose files, `allow_origins=["*"]`, `echo=True` SQL logging, no Alembic migrations.
 - Python version: `pyproject.toml` says >=3.14, the Dockerfile uses 3.12 with `requirements.txt`.

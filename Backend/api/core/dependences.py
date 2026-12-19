@@ -11,34 +11,34 @@ from api.core.config import settings
 # This tells FastAPI where to look for the token (the login endpoint)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme), 
-    db: AsyncSession = Depends(get_db)
-) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+async def get_user_from_token(token: str, db: AsyncSession) -> User | None:
+    """Return the user a JWT belongs to, or None if it's invalid/expired/unknown.
+
+    Shared by the HTTP dependency below and the chat WebSocket (which can't use
+    Depends(oauth2_scheme) because browsers can't set headers on a WebSocket).
+    """
     try:
-        # Decode the JWT token
-        payload = jwt.decode(
-            token, 
-            settings.SECRET_KEY, 
-            algorithms=[settings.ALGORITHM]
-        )
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         # The subject is the immutable user id, so changing your email
         # doesn't invalidate your own session.
         user_id = int(payload["sub"])
     except (JWTError, KeyError, ValueError, TypeError):
-        raise credentials_exception
-
-    # Fetch user from database
+        return None
     result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalars().first()
-    
+    return result.scalars().first()
+
+
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db)
+) -> User:
+    user = await get_user_from_token(token, db)
     if user is None:
-        raise credentials_exception
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 async def get_current_admin(current_user: User = Depends(get_current_user)) -> User:
