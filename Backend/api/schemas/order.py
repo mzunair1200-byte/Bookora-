@@ -24,3 +24,23 @@ class OrderResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+# ---- Cart (the user's single "pending" order, with book details for display) ----
+class CartItemResponse(BaseModel):
+    id: int
+    book_id: int
+    title: str
+    author: str
+    quantity: int
+    price: float   # unit price captured when the book was added
+    stock: int     # current stock, so the UI can stop the + button at the limit
+
+
+class CartUpdate(BaseModel):
+    quantity: int = Field(gt=0, le=20)
+
+
+class CartResponse(BaseModel):
+    items: List[CartItemResponse]
+    item_count: int      # total number of copies (sum of quantities)
+    total_price: float

@@ -12,7 +12,7 @@ Backend/
   api/
     auth.py              /auth/register, /login, /me (GET, PUT)
     books.py             /books (public list/search/detail; admin-only create + /export/raw)
-    order.py             /orders/cart, /checkout, /history ("pending" order == the cart)
+    order.py             /orders/cart (GET/POST, PATCH+DELETE /cart/{book_id}), /checkout, /history ("pending" order == the cart)
     core/                config.py (pydantic Settings), security.py (bcrypt, JWT), dependences.py (get_current_user/admin)
     db/                  async SQLAlchemy engine/session (session.py), Base (base.py)
     models/ schemas/     SQLAlchemy models / pydantic schemas (User, Book, Order, OrderItem)
@@ -45,6 +45,10 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 
 ## How things work (the non-obvious bits)
 
+- **Cart (frontend):** `CartContext` holds the server's cart (`{items, item_count, total_price}`); every action
+  (`add`, `setQuantity`, `remove`) stores the fresh cart the API returns. It reloads on login and clears on logout.
+  `HomeScreen` badge = `cartCount`. All `/orders/cart*` endpoints return the same shape.
+
 - **Auth:** JWT whose `sub` is the **user id** (not email, so changing email keeps the session).
   Admin accounts are created by passing `admin_secret` to `/auth/register`.
 - **Cart = an Order with `status="pending"`.** Checkout flips it to `completed`, deducts stock, and
@@ -63,13 +67,14 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - Validation lives in the pydantic schemas (e.g. `quantity` 1..20, `price > 0`, password 8..72 chars).
 - Comment the *why*, keep code simple and readable.
 - Add/adjust a test in `Backend/tests/` for every backend behavior change.
+- Frontend has no test runner yet. To check a screen in a browser: bundle it with esbuild + `react-native-web`
+  (alias `react-native`, stub `expo-*`, define `global`), run the real API on SQLite, drive it with Playwright.
 - **Never commit** `.env`, `chat_history/`, or API keys (all gitignored; rotate any key that leaks).
 - Git author is **Muhammad Zunair**. Do not add Claude co-author or attribution lines to commits.
 - Work on a feature branch; don't push straight to `main`.
 
 ## Known gaps / roadmap
 
-- No `GET/PATCH/DELETE` for the cart (frontend `cartCount` is a local counter only).
 - `/ws/chat` is unauthenticated and trusts a client `thread_id`; frontend doesn't send one on reconnect.
 - Planner only sees the current query (no history); when both search flags are set only web search runs;
   `vector_search` only uses the first returned chunk; prompt history grows unbounded.

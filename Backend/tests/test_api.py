@@ -117,3 +117,56 @@ async def test_cart_total_is_live(client):
     r = await client.post("/orders/cart", json={"book_id": book["id"], "quantity": 1}, headers=h)
     assert r.json()["total_price"] == pytest.approx(22.5)
     assert r.json()["items"][0]["quantity"] == 3
+
+
+# ------------------------------------------------------------------ cart screen endpoints
+async def test_get_cart_empty_then_with_details(client):
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    book = await make_book(client, admin, stock=4, price=12.0, title="Clean Code")
+    h = await register_and_login(client)
+    assert (await client.get("/orders/cart", headers=h)).json() == {"items": [], "item_count": 0, "total_price": 0.0}
+
+    await client.post("/orders/cart", json={"book_id": book["id"], "quantity": 2}, headers=h)
+    cart = (await client.get("/orders/cart", headers=h)).json()
+    assert cart["item_count"] == 2 and cart["total_price"] == pytest.approx(24.0)
+    assert cart["items"][0]["title"] == "Clean Code" and cart["items"][0]["stock"] == 4
+
+
+async def test_update_cart_quantity(client):
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    book = await make_book(client, admin, stock=3, price=10.0)
+    h = await register_and_login(client)
+    await client.post("/orders/cart", json={"book_id": book["id"], "quantity": 1}, headers=h)
+
+    r = await client.patch(f"/orders/cart/{book['id']}", json={"quantity": 3}, headers=h)
+    assert r.status_code == 200 and r.json()["total_price"] == pytest.approx(30.0)
+    # over stock / invalid / not in cart
+    assert (await client.patch(f"/orders/cart/{book['id']}", json={"quantity": 4}, headers=h)).status_code == 400
+    assert (await client.patch(f"/orders/cart/{book['id']}", json={"quantity": 0}, headers=h)).status_code == 422
+    assert (await client.patch("/orders/cart/9999", json={"quantity": 1}, headers=h)).status_code == 404
+
+
+async def test_remove_from_cart_and_carts_are_per_user(client):
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    book = await make_book(client, admin, stock=5)
+    alice = await register_and_login(client, "alice@example.com")
+    bob = await register_and_login(client, "bob@example.com")
+    await client.post("/orders/cart", json={"book_id": book["id"], "quantity": 1}, headers=alice)
+
+    # Bob can't see or touch Alice's cart
+    assert (await client.get("/orders/cart", headers=bob)).json()["items"] == []
+    assert (await client.delete(f"/orders/cart/{book['id']}", headers=bob)).status_code == 404
+
+    r = await client.delete(f"/orders/cart/{book['id']}", headers=alice)
+    assert r.status_code == 200 and r.json()["items"] == [] and r.json()["total_price"] == 0
+    assert (await client.post("/orders/checkout", headers=alice)).status_code == 400  # empty now
+
+
+async def test_history_excludes_pending_cart(client):
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    book = await make_book(client, admin)
+    h = await register_and_login(client)
+    await client.post("/orders/cart", json={"book_id": book["id"], "quantity": 1}, headers=h)
+    assert (await client.get("/orders/history", headers=h)).json() == []
+    await client.post("/orders/checkout", headers=h)
+    assert len((await client.get("/orders/history", headers=h)).json()) == 1
