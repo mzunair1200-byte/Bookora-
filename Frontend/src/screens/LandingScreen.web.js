@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Canvas } from '../components/book3d/fiber';
 import OpeningBook from '../components/book3d/OpeningBook';
 import BookCover from '../components/BookCover';
 import { TutorDemo, Subjects, Faq, SECTIONS_CSS } from '../components/LandingSections';
 import { apiClient } from '../api/client';
+import { AuthContext } from '../context/AuthContext';
 import { colors, money } from '../theme';
 
 // What the text column says while the 3D book does the same thing beside it
@@ -17,6 +18,7 @@ const STEPS = [
 const stepFor = (p) => (p < 0.14 ? 0 : p < 0.42 ? 1 : p < 0.7 ? 2 : 3);
 
 export default function LandingScreen({ navigation }) {
+  const { user } = useContext(AuthContext);
   const stage = useRef(null);
   const progress = useRef(0);
   const [step, setStep] = useState(0);
@@ -38,18 +40,20 @@ export default function LandingScreen({ navigation }) {
   };
 
   const toTop = (e) => e.currentTarget.closest('.bk').scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
-  const join = () => navigation.navigate('Register');
+  // Signed-in visitors have no Register/Login screens: every call to action goes to the store
+  const join = () => (user ? navigation.popTo('Home') : navigation.navigate('Register'));
   const signIn = () => navigation.navigate('Login');
+  const joinLabel = user ? 'Go to the store' : 'Create account';
 
   return (
     <View style={{ flex: 1 }}>
       <style>{CSS + SECTIONS_CSS}</style>
       <div className="bk" onScroll={onScroll}>
         <header className={`bk-bar ${past ? 'solid' : ''}`}>
-          <span className="bk-mark">bookora<i>.</i></span>
+          <button className="bk-mark" onClick={toTop} aria-label="Bookora, back to top">bookora<i>.</i></button>
           <nav>
-            <button className="bk-btn bk-quiet" onClick={signIn}>Sign in</button>
-            <button className="bk-btn bk-main" onClick={join}>Create account</button>
+            {!user && <button className="bk-btn bk-quiet" onClick={signIn}>Sign in</button>}
+            <button className="bk-btn bk-main" onClick={join}>{joinLabel}</button>
           </nav>
         </header>
 
@@ -75,7 +79,7 @@ export default function LandingScreen({ navigation }) {
 
         <TutorDemo onJoin={join} />
 
-        {books.length > 0 && <Subjects books={books} onPick={join} />}
+        {books.length > 0 && <Subjects books={books} onPick={join} signedIn={!!user} />}
 
         {books.length > 0 && (
           <section className="bk-shelf">
@@ -98,7 +102,7 @@ export default function LandingScreen({ navigation }) {
 
         <section className="bk-end">
           <h2>Pick your first book.</h2>
-          <button className="bk-btn bk-main bk-big" onClick={join}>Create account</button>
+          <button className="bk-btn bk-main bk-big" onClick={join}>{joinLabel}</button>
         </section>
 
         <footer className="bk-foot">
@@ -108,8 +112,8 @@ export default function LandingScreen({ navigation }) {
           </div>
           <nav aria-label="Footer">
             <h3>Bookora</h3>
-            <button onClick={join}>Create account</button>
-            <button onClick={signIn}>Sign in</button>
+            <button onClick={join}>{joinLabel}</button>
+            {!user && <button onClick={signIn}>Sign in</button>}
             <button onClick={toTop}>Back to top</button>
           </nav>
           <div>
@@ -135,6 +139,7 @@ const CSS = `
 .bk-bar.solid { background:#211814; }
 .bk-bar nav { display:flex; gap:8px; }
 .bk-mark { font-size:26px; font-weight:900; letter-spacing:-0.04em; }
+button.bk-mark { font-family:inherit; color:inherit; background:none; border:0; padding:0; min-height:44px; cursor:pointer; }
 .bk-mark i { font-style:normal; color:${colors.accent}; }
 
 .bk-btn { font:inherit; font-size:15px; font-weight:800; height:44px; padding:0 20px; border:0; border-radius:999px;
@@ -166,7 +171,8 @@ const CSS = `
   padding:13px 20px; border-radius:22px 22px 4px 22px; margin-top:24px; }
 .bk-canvas { height:100vh; min-width:0; position:relative; isolation:isolate; }
 .bk-canvas::before { content:""; position:absolute; z-index:-1; left:28%; width:44%; bottom:8%; height:34px; border-radius:50%;
-  background:rgba(0,0,0,.6); filter:blur(18px); }
+  background:rgba(0,0,0,.6); filter:blur(18px); animation:bk-breathe 2.86s ease-in-out infinite alternate; }
+@keyframes bk-breathe { from { transform:scaleX(1.08); opacity:1; } to { transform:scaleX(.86); opacity:.6; } }
 
 .bk-shelf, .bk-end { background:${colors.paper}; color:${colors.ink}; padding:88px clamp(20px, 6vw, 96px); }
 .bk-shelf ul { list-style:none; margin:24px 0 0; padding:24px 4px 12px; display:flex; gap:32px; overflow-x:auto; perspective:1200px; }
@@ -202,7 +208,19 @@ const CSS = `
   .bk-canvas::before { display:none; }
   .bk-pin::after { display:none; }
 }
+/* entrance: the hero copy arrives line by line */
+.bk-step:first-child > * { animation:bk-rise .7s cubic-bezier(.32,.72,0,1) backwards; }
+.bk-step:first-child > p { animation-delay:.12s; }
+.bk-step:first-child > button { animation-delay:.24s; }
+@keyframes bk-rise { from { opacity:0; translate:0 24px; } }
+/* sections below rise into place as they scroll into view; browsers without scroll timelines just show them */
+@supports (animation-timeline: view()) {
+  .bk-demo > *, .bk-subjects li, .bk-shelf li, .bk-faq > *, .bk-end > * {
+    animation:bk-reveal linear both; animation-timeline:view(); animation-range:entry 0% entry 70%; }
+}
+@keyframes bk-reveal { from { opacity:0; translate:0 40px; scale:.96; } }
 @media (prefers-reduced-motion: reduce) {
   .bk-step, .bk-tilt, .bk-btn { transition:none; transform:none; }
+  .bk-step:first-child > *, .bk-canvas::before, .bk-demo > *, .bk-subjects li, .bk-shelf li, .bk-faq > *, .bk-end > * { animation:none; }
 }
 `;

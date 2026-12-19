@@ -5,6 +5,7 @@ import {
 import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import Photo from './Photo';
+import Wordmark from './Wordmark';
 import { photos } from '../theme/photos';
 import { colors, radius, space, spring } from '../theme';
 
@@ -18,7 +19,7 @@ function Showcase({ wide }) {
         locations={wide ? [0, 0.22, 0.5, 0.9] : [0, 0.3, 0.45, 0.95]}
         style={StyleSheet.absoluteFill}
       />
-      <Text style={styles.wordmark}>bookora<Text style={{ color: colors.accent }}>.</Text></Text>
+      <Wordmark color="#fff" />
       <MotiView from={{ opacity: 0, translateY: 10 }} animate={{ opacity: 1, translateY: 0 }} transition={{ ...spring, delay: 120 }}>
         <Text style={[styles.tagline, !wide && styles.taglineNarrow]}>Books you buy.{'\n'}A tutor that explains them.</Text>
         {wide && (
@@ -65,7 +66,6 @@ const styles = StyleSheet.create({
   showcase: { justifyContent: 'space-between' },
   showcaseNarrow: { height: 300, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: 56, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl },
   showcaseWide: { flex: 1.1, borderRadius: radius.xl, padding: 44, minHeight: 560 },
-  wordmark: { fontSize: 26, fontWeight: '900', letterSpacing: -1.2, color: '#fff' },
   tagline: { color: '#fff', fontSize: 34, lineHeight: 38, fontWeight: '900', letterSpacing: -1 },
   taglineNarrow: { fontSize: 24, lineHeight: 28, textAlign: 'center' },
   sub: { color: 'rgba(255,255,255,0.7)', fontSize: 15, lineHeight: 22, marginTop: 12, maxWidth: 420 },

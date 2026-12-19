@@ -73,7 +73,7 @@ export function TutorDemo({ onJoin }) {
   );
 }
 
-export function Subjects({ books, onPick }) {
+export function Subjects({ books, onPick, signedIn }) {
   const groups = Object.entries(
     books.reduce((all, b) => ({ ...all, [b.category]: [...(all[b.category] || []), b] }), {}),
   ).sort((a, b) => b[1].length - a[1].length);
@@ -81,7 +81,7 @@ export function Subjects({ books, onPick }) {
   return (
     <section className="bk-subjects" aria-labelledby="bk-subjects-title">
       <h2 id="bk-subjects-title">Browse by subject</h2>
-      <p className="bk-lead">Create an account to open a shelf and buy from it.</p>
+      <p className="bk-lead">{signedIn ? 'Pick a subject to head back to the store.' : 'Create an account to open a shelf and buy from it.'}</p>
       <ul>
         {groups.map(([name, list]) => (
           <li key={name}>

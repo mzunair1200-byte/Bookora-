@@ -31,6 +31,7 @@ export default function AppNavigator() {
             <Stack.Screen name="Cart" component={CartScreen} />
             <Stack.Screen name="OrderHistory" component={OrderHistoryScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} />
+            <Stack.Screen name="Landing" component={LandingScreen} />
             {user.is_admin && (
               <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
             )}

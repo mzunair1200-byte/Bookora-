@@ -211,7 +211,7 @@ export default function OpeningBook({ target, still }) {
     b.rotation.y = rest * (-0.5 + Math.sin(t * 0.6) * 0.14) + (still ? 0 : state.pointer.x * 0.16);
     b.rotation.x = -open * 0.38 + rest * 0.06 - (still ? 0 : state.pointer.y * 0.1);
     b.rotation.z = rest * 0.04;
-    b.position.y = Math.sin(t * 1.1) * 0.05 - 0.1;
+    b.position.y = (still ? 0 : Math.sin(t * 1.1) * 0.1) - 0.1;
     // Closed, the book is one page wide; open, two. Keep it centred and inside the canvas.
     const span = W * (1.25 + open);
     b.scale.setScalar(Math.min(0.95, viewport.width / span, viewport.height / (H * 1.42)));
