@@ -1,106 +1,52 @@
-import React, { useRef } from 'react';
-import { Pressable, Text, StyleSheet, ActivityIndicator, Animated } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React from 'react';
+import { Text, StyleSheet, ActivityIndicator, View } from 'react-native';
+import { MotiPressable } from 'moti/interactions';
+import { colors, radius, spring } from '../theme';
 
-export default function Button({ title, onPress, loading, type = 'primary', style }) {
-  const isPrimary = type === 'primary';
-  const scaleValue = useRef(new Animated.Value(1)).current;
-
-  const handlePressIn = () => {
-    Animated.spring(scaleValue, {
-      toValue: 0.96,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleValue, {
-      toValue: 1,
-      friction: 3,
-      tension: 40,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const content = (
-    <>
-      {loading ? (
-        <ActivityIndicator color={isPrimary ? '#fff' : '#4f46e5'} />
-      ) : (
-        <Text style={[styles.text, isPrimary ? styles.textPrimary : styles.textSecondary]}>
-          {title}
-        </Text>
-      )}
-    </>
-  );
+/**
+ * Themed pill button. type: 'primary' (ink), 'accent' (vermilion) or 'secondary' (outline).
+ * Same props as before (title, onPress, loading, type, style), so existing screens keep working.
+ */
+export default function Button({ title, onPress, loading, disabled, type = 'primary', style, icon }) {
+  const off = loading || disabled;
+  const look = LOOKS[type] || LOOKS.primary;
 
   return (
-    <Animated.View style={[{ transform: [{ scale: scaleValue }] }, style]}>
-      <Pressable
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={onPress}
-        disabled={loading}
-      >
-        {({ pressed }) => {
-          if (isPrimary) {
-            return (
-              <LinearGradient
-                colors={['#6366f1', '#4f46e5']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={[styles.button, pressed && styles.primaryPressed]}
-              >
-                {content}
-              </LinearGradient>
-            );
-          }
-          return (
-            <Animated.View style={[styles.button, styles.secondary, pressed && styles.secondaryPressed]}>
-              {content}
-            </Animated.View>
-          );
+    <View style={style}>
+      <MotiPressable
+        onPress={off ? undefined : onPress}
+        disabled={off}
+        animate={({ pressed, hovered }) => {
+          'worklet';
+          return { scale: pressed ? 0.97 : hovered ? 1.01 : 1, opacity: off ? 0.6 : 1 };
         }}
-      </Pressable>
-    </Animated.View>
+        transition={spring}
+        style={[styles.button, look.button]}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: off, busy: !!loading }}
+      >
+        {loading ? (
+          <ActivityIndicator color={look.text.color} />
+        ) : (
+          <View style={styles.row}>
+            {icon}
+            <Text style={[styles.text, look.text, icon && { marginLeft: 8 }]}>{title}</Text>
+          </View>
+        )}
+      </MotiPressable>
+    </View>
   );
 }
 
+const LOOKS = {
+  primary: { button: { backgroundColor: colors.ink }, text: { color: '#fff' } },
+  accent: { button: { backgroundColor: colors.accent }, text: { color: '#fff' } },
+  secondary: { button: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.line }, text: { color: colors.ink } },
+};
+
 const styles = StyleSheet.create({
-  button: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#4f46e5',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  primaryPressed: {
-    opacity: 0.9,
-  },
-  secondary: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: '#e5e7eb',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  secondaryPressed: {
-    backgroundColor: '#f9fafb',
-    borderColor: '#d1d5db',
-  },
-  text: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  textPrimary: {
-    color: '#fff',
-  },
-  textSecondary: {
-    color: '#374151',
-  },
+  button: { borderRadius: radius.pill, height: 52, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  text: { fontSize: 15, fontWeight: '800', letterSpacing: 0.2 },
 });

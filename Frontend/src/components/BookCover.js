@@ -6,10 +6,12 @@ import { coverFor } from '../theme/covers';
 export default function BookCover({ book, width, style, compact = false }) {
   const c = coverFor(book);
   const height = width ? width * c.ratio : undefined;
-  const titleSize = compact ? 15 : 26;
+  // Scale type and padding with the cover so long words fit on small covers
+  const titleSize = compact ? Math.max(13, Math.min(17, (width || 160) * 0.095)) : 26;
+  const pad = compact && width && width < 150 ? 12 : 16;
 
   return (
-    <View style={[styles.cover, { backgroundColor: c.bg, height, aspectRatio: width ? undefined : 1 / c.ratio }, style]}>
+    <View style={[styles.cover, { backgroundColor: c.bg, width, height, aspectRatio: width ? undefined : 1 / c.ratio }, style]}>
       {/* decorative layer */}
       {c.layout === 'band' && <View style={[styles.band, { backgroundColor: c.accent }]} />}
       {c.layout === 'circle' && (
@@ -24,7 +26,7 @@ export default function BookCover({ book, width, style, compact = false }) {
       {/* spine shadow on the left edge, makes it read as a book */}
       <View style={styles.spine} />
 
-      <View style={styles.text}>
+      <View style={[styles.text, { padding: pad, paddingLeft: pad + 4 }]}>
         <Text style={[styles.title, { color: c.fg, fontSize: titleSize, lineHeight: titleSize * 1.12 }]} numberOfLines={compact ? 4 : 5}>
           {book.title}
         </Text>

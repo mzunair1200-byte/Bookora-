@@ -101,8 +101,10 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 - **Blender model:** export glTF Binary (.glb, +Y up, <2 MB), save as `Frontend/assets/models/book.glb`, set
   `BLENDER_BOOK_MODEL = require('../../../assets/models/book.glb')` in `book3d/model.js`. Optional
   `TINT_MATERIAL_NAME` recolors one material to the book's cover color. `metro.config.js` already bundles .glb.
-- **Restyled so far:** Home, BookCard, BookDetail. Still old indigo style: Login, Register, Cart, Chat,
-  OrderHistory, AdminDashboard (restyle them with the theme tokens).
+- **Restyled so far:** Home, BookCard, BookDetail, Login, Register (shared `AuthLayout`), plus themed `Input`
+  (icon, hint/error, password show/hide) and `Button` (primary/accent/secondary pill, used app-wide).
+  Still old indigo layouts: Cart, Chat, OrderHistory, AdminDashboard.
+- Register logs the user straight in after creating the account.
 - **Check the web build:** `npx expo export -p web` (same as Docker), serve `dist/`, drive with Playwright.
   Headless Chromium needs `--use-gl=angle --use-angle=swiftshader` for WebGL.
 
