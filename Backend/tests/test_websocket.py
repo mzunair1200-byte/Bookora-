@@ -67,6 +67,7 @@ def ws_client(tmp_path, monkeypatch):
     gs = types.ModuleType("ai_agent.Agent.graph_setup"); gs.graph = FakeGraph()
     cfg = types.ModuleType("ai_agent.Agent.config")
     cfg.CHAT_HISTORY_DIR = tmp_path; cfg.CHAT_HISTORY_DB_PATH = tmp_path / "chat.db"
+    cfg.CHAT_HISTORY_POSTGRES_URL = None
     saver = types.ModuleType("langgraph.checkpoint.sqlite.aio"); saver.AsyncSqliteSaver = FakeSaver
     for name, mod in {"ai_agent.Agent.graph_setup": gs, "ai_agent.Agent.config": cfg,
                       "langgraph.checkpoint.sqlite.aio": saver}.items():

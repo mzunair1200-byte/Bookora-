@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 import uuid
+from contextlib import asynccontextmanager
 
 import aiosqlite
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -57,6 +58,41 @@ async def _authenticate(websocket: WebSocket):
     return user, msg.get("thread_id")
 
 
+_postgres_ready = False
+
+
+@asynccontextmanager
+async def _checkpointer():
+    """Where the tutor's memory lives: a local SQLite file, or Postgres on hosts without a disk."""
+    global _postgres_ready
+    url = agent_config.CHAT_HISTORY_POSTGRES_URL
+    if not url:
+        agent_config.CHAT_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        async with aiosqlite.connect(str(agent_config.CHAT_HISTORY_DB_PATH)) as conn:
+            saver = AsyncSqliteSaver(conn)
+            await saver.setup()
+            yield saver
+        return
+
+    # Imported here: only hosted setups need the Postgres driver
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+    from psycopg import AsyncConnection
+    from psycopg.rows import dict_row
+
+    # prepare_threshold=None: prepared statements break behind Supabase's connection pooler
+    async with await AsyncConnection.connect(url, autocommit=True, prepare_threshold=None,
+                                             row_factory=dict_row) as conn:
+        saver = AsyncPostgresSaver(conn)
+        if not _postgres_ready:
+            await saver.setup()
+            # Supabase serves public tables over its REST API unless row security is on.
+            # The app connects as the owner, so it is unaffected.
+            for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"):
+                await conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+            _postgres_ready = True
+        yield saver
+
+
 @router.websocket("/ws/chat")
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
@@ -71,10 +107,7 @@ async def websocket_endpoint(websocket: WebSocket):
     config = {"configurable": {"thread_id": f"user{user.id}:{thread_id}"}}
 
     try:
-        agent_config.CHAT_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-        async with aiosqlite.connect(str(agent_config.CHAT_HISTORY_DB_PATH)) as conn:
-            checkpointer = AsyncSqliteSaver(conn)
-            await checkpointer.setup()
+        async with _checkpointer() as checkpointer:
             app = graph.compile(checkpointer=checkpointer)
 
             state = await app.aget_state(config)

@@ -39,8 +39,11 @@ WEB_SEARCH_MAX_RESULTS = int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"))
 CHAT_HISTORY_DIR = Path(os.getenv("CHAT_HISTORY_DIR", str(BACKEND_DIR / "chat_history")))
 CHAT_HISTORY_DB_PATH = CHAT_HISTORY_DIR / "chat_memory.db"
 
-MCP_SERVER_SCRIPT_PATH = AGENT_PKG_DIR / "mcp_server.py"
-MCP_SERVER_LOG_PATH = Path(os.getenv("MCP_SERVER_LOG_PATH", str(AI_AGENT_DIR / "mcp_server.log")))
+# Serverless hosts have no disk that survives, so there chat history goes into the app's Postgres.
+CHAT_HISTORY_POSTGRES_URL = (
+    os.getenv("DATABASE_URL", "").replace("postgresql+asyncpg://", "postgresql://")
+    if os.getenv("VERCEL") or os.getenv("CHAT_HISTORY_BACKEND") == "postgres" else None
+)
 
 # --- Tool names: must match the @mcp.tool() function names in mcp_server.py.
 # Referenced by name (not list position) so dispatch never depends on tool

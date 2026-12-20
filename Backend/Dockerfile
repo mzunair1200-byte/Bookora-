@@ -13,8 +13,11 @@ RUN apt-get update \
 
 # Install Python dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Bake the embedding model into the image, so a sleeping free server doesn't re-download it on every wake
+ENV FASTEMBED_CACHE_PATH=/app/.models
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/all-MiniLM-L6-v2')"
 
 # Copy the rest of the application
 COPY . .

@@ -11,3 +11,8 @@ wheels/
 
 # Secrets
 .env
+.vercel
+.env*
+
+# Downloaded by scripts/fetch_model.py
+models/

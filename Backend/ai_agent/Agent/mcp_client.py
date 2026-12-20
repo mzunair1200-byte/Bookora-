@@ -2,9 +2,6 @@ from typing import Optional
 from contextlib import asynccontextmanager
 
 from fastmcp import Client
-from fastmcp.client.transports import PythonStdioTransport
-
-from ai_agent.Agent import config
 
 
 class MCPClient:
@@ -12,16 +9,12 @@ class MCPClient:
         self.client: Optional[Client] = None
 
     @asynccontextmanager
-    async def connect_to_server(self, server_path: str):
-        config.MCP_SERVER_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    async def connect_to_server(self):
+        # Same MCP protocol, but in memory: a second Python process costs a whole extra copy of
+        # the libraries, and serverless hosts aren't built to keep one running.
+        from ai_agent.Agent.mcp_server import mcp
 
-        transport = PythonStdioTransport(
-            script_path=server_path,
-            log_file=config.MCP_SERVER_LOG_PATH,
-        )
-        client = Client(transport)
-
-        async with client:
+        async with Client(mcp) as client:
             self.client = client
             tools = await client.list_tools()
 

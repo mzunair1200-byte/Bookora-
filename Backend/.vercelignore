@@ -1,0 +1,15 @@
+# Never upload secrets or local data
+.env
+.env.*
+.venv
+chat_history
+__pycache__
+*.log
+tests
+# Vercel would prefer these over requirements.txt, which is the hosted dependency list
+pyproject.toml
+uv.lock
+.python-version
+ai_agent/pyproject.toml
+ai_agent/uv.lock
+ai_agent/requirement.txt
