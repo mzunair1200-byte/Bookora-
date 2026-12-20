@@ -8,15 +8,20 @@ import json
 import sys
 import types
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from groq import RateLimitError
 from langchain_core.messages import AIMessage
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.pool import NullPool
 from starlette.websockets import WebSocketDisconnect
 
+from api.core.config import settings
 from api.db.base import Base
+from api.models.user import User
 from api.db.session import get_db
 from api.auth import router as auth_router
 
@@ -30,6 +35,7 @@ class FakeState:
 class FakeApp:
     store = {}          # thread_id -> list of messages (shared, like the real sqlite checkpointer)
     fail_next = False
+    error = None        # raised by the next turn instead of the generic failure
 
     async def aget_state(self, config):
         return FakeState({"message": list(self.store.get(config["configurable"]["thread_id"], []))})
@@ -37,7 +43,8 @@ class FakeApp:
     async def astream(self, inputs, config, stream_mode):
         if FakeApp.fail_next:
             FakeApp.fail_next = False
-            raise RuntimeError("groq timeout")
+            error, FakeApp.error = FakeApp.error, None
+            raise error or RuntimeError("groq timeout")
         tid = config["configurable"]["thread_id"]
         yield {"Planner": {"search": False, "web_search": False, "vector_search": False}}
         reply = AIMessage(content=json.dumps({
@@ -182,3 +189,50 @@ def test_agent_error_keeps_socket_alive_and_long_message_rejected(ws_client):
         FakeApp.fail_next = True
         assert ask(ws, "this one fails")[-1]["type"] == "error"
         assert ask(ws, "still alive?")[-1]["educational_response"] == "echo: still alive?"
+
+
+def _connect(ws, token):
+    ws.send_text(json.dumps({"type": "auth", "token": token}))
+    ws.receive_json()
+
+
+def test_llm_rate_limit_has_a_clear_message(ws_client):
+    limit = RateLimitError("429", response=httpx.Response(429, request=httpx.Request("POST", "http://x")), body=None)
+    with ws_client.websocket_connect("/ws/chat") as ws:
+        _connect(ws, token_for(ws_client, "a@x.com"))
+        FakeApp.fail_next, FakeApp.error = True, limit
+        assert ask(ws, "hi")[-1]["message"] == "Developer limit reached. Please try again in a few minutes."
+
+
+def test_daily_limit_counts_only_answered_questions(ws_client, monkeypatch):
+    monkeypatch.setattr(settings, "CHAT_DAILY_LIMIT", 2)
+    tok = token_for(ws_client, "a@x.com")
+    with ws_client.websocket_connect("/ws/chat") as ws:
+        _connect(ws, tok)
+        assert ask(ws, "one")[-1]["type"] == "response"
+        FakeApp.fail_next = True
+        assert ask(ws, "fails")[-1]["type"] == "error"  # not counted
+        assert ask(ws, "two")[-1]["type"] == "response"
+        assert ws.receive_json()["type"] == "locked"  # sent right after the last answer
+        ws.send_text("three")
+        assert ws.receive_json()["type"] == "locked"  # refused without reaching the tutor
+    with ws_client.websocket_connect("/ws/chat") as ws:  # reconnecting doesn't unlock it
+        ws.send_text(json.dumps({"type": "auth", "token": tok}))
+        assert ws.receive_json()["locked_until"]
+
+
+def test_developer_has_no_daily_limit(ws_client, monkeypatch):
+    import websocket as ws_module
+    monkeypatch.setattr(settings, "CHAT_DAILY_LIMIT", 1)  # a normal user would lock at once
+    tok = token_for(ws_client, "dev@x.com")
+
+    async def promote():
+        async with ws_module.AsyncSessionLocal() as db:
+            await db.execute(update(User).values(is_developer=True))
+            await db.commit()
+    asyncio.run(promote())
+
+    with ws_client.websocket_connect("/ws/chat") as ws:
+        _connect(ws, tok)
+        assert [ask(ws, q)[-1]["type"] for q in ("one", "two", "three")] == ["response"] * 3
+

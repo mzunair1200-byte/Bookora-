@@ -1,4 +1,5 @@
 from typing import List
+from groq import RateLimitError
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
 
@@ -10,15 +11,28 @@ class LLM_tutor_agent:
     formatted_tools: List[dict] = []
     def __init__(self, api_key: str):
         # 1. Synchronous Initialization
-        self.chat_model = ChatGroq(
-            api_key=api_key,
-            model=config.GROQ_MODEL,
-            temperature=config.GROQ_TEMPERATURE,
-            max_tokens=config.GROQ_MAX_TOKENS
-        )
-        self.structured_llm = self.chat_model.with_structured_output(TutorResponse)
+        def chat(model: str, max_retries: int) -> ChatGroq:
+            return ChatGroq(
+                api_key=api_key,
+                model=model,
+                temperature=config.GROQ_TEMPERATURE,
+                max_tokens=config.GROQ_MAX_TOKENS,
+                max_retries=max_retries,
+            )
+
+        # No retries on the main model: when it is rate limited, switch straight to the backup
+        self.chat_model = chat(config.GROQ_MODEL, max_retries=0)
+        self.fallback_model = chat(config.GROQ_FALLBACK_MODEL, max_retries=1)
+        self.structured_llm = self._structured(TutorResponse)
         self.mcp_client = MCPClient() # Initialize your client
         self.model_with_tools = None
+
+    def _structured(self, schema):
+        """A model that answers as `schema`, moving to the backup model on a rate limit."""
+        return self.chat_model.with_structured_output(schema).with_fallbacks(
+            [self.fallback_model.with_structured_output(schema)],
+            exceptions_to_handle=(RateLimitError,),
+        )
 
     @asynccontextmanager
     async def setup_tools(self):
@@ -86,7 +100,7 @@ class LLM_tutor_agent:
 
     def plan_tools_use(self, query: str, history: str = ""):
         # 1. The highly optimized, strict JSON prompt
-        structured_planner = self.chat_model.with_structured_output(RouterDecision)
+        structured_planner = self._structured(RouterDecision)
         plan_prompt = """You are the strategic routing brain of an AI Tutor. 
         Your job is to decide if a user query requires external knowledge retrieval.
         

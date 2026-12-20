@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean
+from sqlalchemy import Column, Integer, String, Boolean, Date
 from sqlalchemy.orm import relationship
 from api.db.base import Base
 
@@ -13,4 +13,8 @@ class User(Base):
     # Nullable so migrate.py can add it to an existing database; set only by make_admin.py.
     is_developer = Column(Boolean, default=False, nullable=True)
     
+    # Tutor questions asked on `chat_day`, for the daily limit (nullable: added by migrate.py)
+    chat_day = Column(Date, nullable=True)
+    chat_count = Column(Integer, nullable=True)
+
     orders = relationship("Order", back_populates="user")
