@@ -84,7 +84,7 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
   3. then plain-text questions -> `status`* -> `response` (`educational_response`, `suggested_follow_ups`, ...) or `error`.
   Each user gets `CHAT_DAILY_LIMIT` (3) answered questions per UTC day (`api/chat_limit.py`; developers exempt).
   After the last one the chat locks: `connection_established.locked_until`, then `{"type":"locked","until"}`.
-  A Groq rate limit switches to `GROQ_FALLBACK_MODEL`; if that is limited too, the `error` says so.
+  A failed Groq call (rate limit, bad format, outage) is retried on `GROQ_FALLBACK_MODEL`; if both are rate limited, the `error` says so.
   Checkpoint thread is `user<id>:<thread_id>`, so users can't read each other's chats. Agent errors send
   `error` and keep the socket open. Messages are capped at 2000 chars.
 - **ChatScreen:** saves `thread_id` per user (`chat_thread_<userId>`) so history survives reconnects/restarts,
