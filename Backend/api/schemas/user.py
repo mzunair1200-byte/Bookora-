@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from typing import Optional
 
 class UserBase(BaseModel):
@@ -7,11 +7,16 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=72)  # bcrypt ignores bytes past 72
-    admin_secret: Optional[str] = None
 
 class UserResponse(UserBase):
     id: int
     is_admin: bool
+    is_developer: bool = False
+
+    @field_validator("is_developer", mode="before")
+    @classmethod
+    def empty_means_no(cls, value):  # rows older than the column hold NULL
+        return bool(value)
 
     model_config = ConfigDict(from_attributes=True)
 

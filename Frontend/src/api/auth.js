@@ -11,12 +11,11 @@ export const loginUser = async (email, password) => {
   return response.data;
 };
 
-export const registerUser = async (email, password, fullName, adminSecret) => {
+export const registerUser = async (email, password, fullName) => {
   const response = await apiClient.post('/auth/register', {
     email,
     password,
     full_name: fullName,
-    admin_secret: adminSecret || null,
   });
   return response.data;
 };

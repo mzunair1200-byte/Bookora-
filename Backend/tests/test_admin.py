@@ -17,9 +17,20 @@ async def test_admin_routes_need_admin(client):
     assert (await client.get("/admin/stats")).status_code == 401
 
 
-async def test_wrong_admin_secret_makes_normal_user(client):
-    r = await client.post("/auth/register", json={"email": "x@example.com", "password": "password123", "admin_secret": "nope"})
-    assert r.status_code == 200 and r.json()["is_admin"] is False
+async def test_sign_up_can_never_make_an_admin(client):
+    r = await client.post("/auth/register", json={"email": "x@example.com", "password": "password123", "admin_secret": "x"})
+    assert r.status_code == 200 and r.json()["is_admin"] is False and r.json()["is_developer"] is False
+
+
+async def test_only_the_developer_manages_admins(client):
+    await register_and_login(client, "dev@example.com", developer=True)
+    admin = await register_and_login(client, "admin@example.com", admin=True)
+    await register_and_login(client, "other@example.com")
+    users = (await client.get("/admin/users", headers=admin)).json()  # admins can still see the list
+    ids = {u["email"]: u["id"] for u in users}
+    for target in ("other@example.com", "dev@example.com"):
+        r = await client.patch(f"/admin/users/{ids[target]}", json={"is_admin": False}, headers=admin)
+        assert r.status_code == 403
 
 
 async def test_stats_count_only_completed_orders(client):
@@ -52,7 +63,7 @@ async def test_orders_list_shows_customer_and_items(client):
 
 
 async def test_promote_and_demote_users(client):
-    admin = await register_and_login(client, "admin@example.com", admin=True)
+    admin = await register_and_login(client, "admin@example.com", developer=True)
     other = await register_and_login(client, "other@example.com")
     users = (await client.get("/admin/users", headers=admin)).json()
     assert [u["email"] for u in users] == ["admin@example.com", "other@example.com"]  # admins first
@@ -112,6 +123,8 @@ async def test_make_admin_script(tmp_path, monkeypatch):
     r = run("me@example.com"); assert r.returncode == 0 and "now an admin" in r.stdout, r.stderr
     r = run("--list"); assert "me@example.com" in r.stdout
     r = run("nobody@example.com"); assert r.returncode == 1 and "Register in the app first" in r.stdout
+    r = run("me@example.com", "--developer"); assert r.returncode == 0, r.stderr
+    r = run("--list"); assert "(developer)" in r.stdout
     r = run("me@example.com", "--revoke"); assert "no longer an admin" in r.stdout
     r = run("--list"); assert "No admins yet." in r.stdout
 

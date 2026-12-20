@@ -2,6 +2,7 @@ import React, { useContext } from 'react';
 import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
 import Book3D from '../components/book3d/Book3D';
 import Button from '../components/Button';
+import Copyright from '../components/Copyright';
 import { AuthContext } from '../context/AuthContext';
 import { colors, space, type } from '../theme';
 
@@ -22,6 +23,7 @@ export default function LandingScreen({ navigation }) {
             <Button title="Sign in" type="secondary" onPress={() => navigation.navigate('Login')} />
           </>
         )}
+        <Copyright />
       </View>
     </SafeAreaView>
   );

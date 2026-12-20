@@ -7,7 +7,7 @@ that talks to tools over MCP. Read this first so you don't have to re-explore th
 
 ```
 Backend/
-  make_admin.py          CLI: `python make_admin.py you@example.com [--revoke]`, `--list`
+  make_admin.py          CLI: `python make_admin.py you@example.com [--developer|--revoke]`, `--list`
   main.py                FastAPI app; lifespan creates tables + starts the MCP tool client
   websocket.py           /ws/chat: auth handshake, then streams tutor graph updates (status -> response/error)
   api/
@@ -60,11 +60,11 @@ docker compose up --build           # API on :8000, web on :3000, postgres on :5
 
 - **Auth:** JWT whose `sub` is the **user id** (not email, so changing email keeps the session).
 - **Admins:** `is_admin` is read from the DB on every request, so promoting/demoting works with the user's
-  existing token (the app's `user` object updates on next app load). Three ways to get one:
-  1. `python make_admin.py you@example.com` (first admin; Docker: `docker compose exec backend python make_admin.py …`),
-  2. an existing admin taps "Make admin" on the dashboard's People tab,
-  3. register with `admin_secret` == `ADMIN_SECRET` (constant-time compare; empty `ADMIN_SECRET` disables it).
-  Admins can't change their own role (no lock-out). A book that's been ordered can't be deleted (409; set stock 0);
+  existing token (the app's `user` object updates on next app load). `is_developer` is the one role above admin:
+  only a developer can call `PATCH /admin/users/{id}`, and a developer's own role can't be changed there. It is
+  granted only from the server: `python make_admin.py you@example.com --developer` (Docker:
+  `docker compose exec backend python make_admin.py …`). Sign-up can never create an admin.
+  A developer can't change their own role either (no lock-out). A book that's been ordered can't be deleted (409; set stock 0);
   deleting an unsold one also drops it from pending carts. PATCH refuses blanking title/author/price/category/stock.
 - **Cart = an Order with `status="pending"`.** Checkout flips it to `completed`, deducts stock, and
   locks the book rows (`with_for_update`) so two buyers can't oversell the last copy.

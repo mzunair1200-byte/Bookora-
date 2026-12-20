@@ -7,6 +7,7 @@ import { TutorDemo, Subjects, Faq, SECTIONS_CSS } from '../components/LandingSec
 import { apiClient } from '../api/client';
 import { AuthContext } from '../context/AuthContext';
 import { colors, money } from '../theme';
+import { COPYRIGHT } from '../components/Copyright';
 
 // What the text column says while the 3D book does the same thing beside it
 const STEPS = [
@@ -120,7 +121,7 @@ export default function LandingScreen({ navigation }) {
             <h3>Built with</h3>
             <p>React Native and Three.js<br />FastAPI and Supabase<br />LangGraph and Groq</p>
           </div>
-          <small>© {new Date().getFullYear()} Bookora. Cover images from Open Library.</small>
+          <small>{COPYRIGHT} Cover images from Open Library.</small>
         </footer>
       </div>
     </View>

@@ -24,7 +24,6 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=postgresql+asyncpg://postgres:11223344@db:5432/BOOKSTORE
-      - ADMIN_SECRET=${ADMIN_SECRET:-ADMIN_SECRET_KEY}
       - SECRET_KEY=${SECRET_KEY:-SUPER_SECRET_KEY_CHANGE_ME}
       # Optional: pass through any API keys if set in your local environment
       - GROQ_API_KEY=${GROQ_API_KEY:-}

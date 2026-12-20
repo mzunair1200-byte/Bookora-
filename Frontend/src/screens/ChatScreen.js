@@ -10,6 +10,7 @@ import { getItem, setItem, removeItem } from '../api/storage';
 import { AuthContext } from '../context/AuthContext';
 import { ScreenHeader, IconButton } from '../components/ui';
 import RichText from '../components/RichText';
+import SageMark from '../components/SageMark';
 import { colors, radius, space, tabular, easeOut } from '../theme';
 
 const WS_UNAUTHORIZED = 4401;          // server close code: bad/expired token, don't retry
@@ -334,11 +335,7 @@ export default function ChatScreen({ navigation }) {
 }
 
 function TutorAvatar({ size = 28 }) {
-  return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Ionicons name="sparkles" size={size * 0.5} color={colors.accent} />
-    </View>
-  );
+  return <SageMark size={size} />;
 }
 
 /** What the tutor is doing right now ("Searching the web..."), with a calm pulse instead of bouncing dots. */
@@ -478,7 +475,6 @@ const styles = StyleSheet.create({
   messageListEmpty: { justifyContent: 'center' }, // welcome sits in the middle, a thread hugs the composer
   msgRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 4, gap: 8, maxWidth: '88%' },
   msgRowUser: { alignSelf: 'flex-end', justifyContent: 'flex-end' },
-  avatar: { backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   avatarSpace: { width: 28 },
   bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20 },
   userBubble: { backgroundColor: colors.ink, borderBottomRightRadius: 6 },

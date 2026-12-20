@@ -402,7 +402,9 @@ function PeopleTab({ users, me, onToggle }) {
   return (
     <View>
       <Text style={styles.helper}>
-        To add an admin, ask them to create an account first, then tap “Make admin” next to their name.
+        {me?.is_developer
+          ? 'To add an admin, ask them to create an account first, then tap “Make admin” next to their name.'
+          : 'Only the developer can add or remove admins.'}
       </Text>
       <View style={styles.list}>
         {users.map((u, i) => {
@@ -416,13 +418,13 @@ function PeopleTab({ users, me, onToggle }) {
               <View style={styles.rowMain}>
                 <View style={styles.nameLine}>
                   <Text style={[styles.rowTitle, { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
-                  {u.is_admin && <View style={styles.badge}><Text style={styles.badgeText}>Admin</Text></View>}
+                  {u.is_admin && <View style={styles.badge}><Text style={styles.badgeText}>{u.is_developer ? 'Developer' : 'Admin'}</Text></View>}
                 </View>
                 <Text style={styles.rowSub} numberOfLines={1}>{u.email} · {plural(u.orders, 'order')}</Text>
               </View>
               {isMe ? (
                 <Text style={styles.youText}>You</Text>
-              ) : (
+              ) : me?.is_developer && !u.is_developer && (
                 <Pressable
                   onPress={async () => { setBusy(u.id); await onToggle(u); setBusy(null); }}
                   disabled={busy === u.id}
