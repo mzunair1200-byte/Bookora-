@@ -165,7 +165,6 @@ TAVILY_KEY=your_tavily_api_key_here
 
 # Security Secrets
 SECRET_KEY=super_secure_jwt_secret_key_change_me
-ADMIN_SECRET=admin_secret_key_for_admin_registration
 ```
 
 ### 2. Launch with Docker Compose
@@ -218,7 +217,6 @@ If you prefer to run services individually for local development:
    PROJECT_NAME="AI Bookstore"
    DATABASE_URL="postgresql+asyncpg://postgres:11223344@localhost:5444/BOOKSTORE"
    SECRET_KEY="SUPER_SECRET_KEY_CHANGE_ME"
-   ADMIN_SECRET="ADMIN_SECRET_KEY"
    GROQ_API="your_groq_api_key"
    TAVILY_KEY="your_tavily_api_key"
    ```

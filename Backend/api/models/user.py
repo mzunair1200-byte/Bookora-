@@ -9,5 +9,8 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_admin = Column(Boolean, default=False)
+    # The one role above admin: only a developer can give or take away admin.
+    # Nullable so migrate.py can add it to an existing database; set only by make_admin.py.
+    is_developer = Column(Boolean, default=False, nullable=True)
     
     orders = relationship("Order", back_populates="user")

@@ -48,18 +48,17 @@ Settings live in `api/core/config.py` (`pydantic-settings`) and are read from
 |---|---|
 | `DATABASE_URL` | Async Postgres DSN, e.g. `postgresql+asyncpg://user:pass@host:port/db` |
 | `SECRET_KEY` | JWT signing secret |
-| `ADMIN_SECRET` | Shared secret a registering user can supply to become admin |
 | `ALGORITHM` | JWT algorithm (default `HS256`) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Token lifetime (default 1 day) |
 
-There is no hardcoded fallback for `DATABASE_URL`/`SECRET_KEY`/`ADMIN_SECRET` —
+There is no hardcoded fallback for `DATABASE_URL`/`SECRET_KEY` —
 the app fails to start without a `.env`, by design.
 
 ## Data model
 
 ```
 User (users)
-  id, full_name, email (unique), hashed_password, is_admin
+  id, full_name, email (unique), hashed_password, is_admin, is_developer
   └─ orders: 1—N Order
 
 Book (books)
@@ -85,7 +84,7 @@ All endpoints are prefixed as shown and documented live at `/docs` (Swagger UI).
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| POST | `/auth/register` | none | Create a user. Password is bcrypt-hashed. Supplying a matching `admin_secret` sets `is_admin=True`. |
+| POST | `/auth/register` | none | Create a user. Password is bcrypt-hashed. Sign-up never grants admin; use `make_admin.py`. |
 | POST | `/auth/login` | none | OAuth2 password flow (form body: `username`=email, `password`). Returns a JWT bearer token. |
 | GET | `/auth/me` | bearer | Return the current user's profile. |
 | PUT | `/auth/me` | bearer | Update `full_name` and/or `email` (checks email uniqueness). |
@@ -129,7 +128,7 @@ query param with no ownership check.
 
 ```bash
 cd Backend
-cp .env.example .env        # fill in DATABASE_URL, SECRET_KEY, ADMIN_SECRET,
+cp .env.example .env        # fill in DATABASE_URL, SECRET_KEY,
                              # GROQ_API_KEY, TAVILY_API_KEY
 docker-compose up -d         # starts local Postgres on :5444
 uv sync                      # or: pip install -r requirements.txt

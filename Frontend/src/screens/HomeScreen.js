@@ -16,6 +16,7 @@ import { AuthContext } from '../context/AuthContext';
 import { CartContext } from '../context/CartContext';
 import { coverFor } from '../theme/covers';
 import { colors, radius, space, type, spring } from '../theme';
+import SageMark from '../components/SageMark';
 
 const MAX_CONTENT_WIDTH = 1080;
 const GAP = 14;
@@ -145,7 +146,7 @@ export default function HomeScreen({ navigation }) {
                     onPress={() => navigation.navigate('Chat')}
                     accessibilityRole="button"
                   >
-                    <Ionicons name="sparkles" size={16} color={colors.ink} />
+                    <SageMark size={22} />
                     <Text style={styles.heroCtaText}>Ask Sage</Text>
                   </Pressable>
                 </View>
@@ -231,7 +232,7 @@ export default function HomeScreen({ navigation }) {
         style={styles.fabWrap}
       >
         <Pressable style={styles.fab} onPress={() => navigation.navigate('Chat')} accessibilityRole="button" accessibilityLabel="Open Bookora Sage, your AI tutor">
-          <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+          <SageMark size={28} />
           <Text style={styles.fabText}>Sage</Text>
         </Pressable>
       </MotiView>

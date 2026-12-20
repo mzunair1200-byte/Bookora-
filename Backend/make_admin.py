@@ -1,6 +1,7 @@
 """Give (or take away) admin rights from the command line.
 
     python make_admin.py you@example.com            # make an existing user an admin
+    python make_admin.py you@example.com --developer # admin who can also manage admins
     python make_admin.py you@example.com --revoke   # make them a normal user again
     python make_admin.py --list                     # show who is an admin
 
@@ -23,6 +24,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("email", nargs="?", help="email of a registered user")
     ap.add_argument("--revoke", action="store_true", help="remove admin rights instead")
+    ap.add_argument("--developer", action="store_true", help="also allow managing who is an admin")
     ap.add_argument("--list", action="store_true", help="list current admins")
     args = ap.parse_args()
     if not args.list and not args.email:
@@ -33,7 +35,7 @@ async def main() -> int:
             if args.list:
                 admins = (await db.execute(select(User).where(User.is_admin.is_(True)).order_by(User.id))).scalars().all()
                 for u in admins:
-                    print(f"{u.id:>4}  {u.email}  {u.full_name or ''}")
+                    print(f"{u.id:>4}  {u.email}  {u.full_name or ''}{'  (developer)' if u.is_developer else ''}")
                 if not admins:
                     print("No admins yet.")
                 return 0
@@ -46,6 +48,8 @@ async def main() -> int:
                 return 1
 
             user.is_admin = not args.revoke
+            if args.developer or args.revoke:
+                user.is_developer = not args.revoke
             await db.commit()
             print(f"{user.email} is {'now an admin' if user.is_admin else 'no longer an admin'}. "
                   "They need to log out and back in to see the change.")

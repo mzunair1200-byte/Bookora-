@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from api.core.dependences import get_current_admin
+from api.core.dependences import get_current_admin, get_current_developer
 from api.db.session import get_db
 from api.models.book import Book
 from api.models.order import Order, OrderItem
@@ -61,6 +61,7 @@ class AdminUser(BaseModel):
     email: str
     full_name: Optional[str] = None
     is_admin: bool
+    is_developer: bool = False
     orders: int  # completed orders
 
 
@@ -129,7 +130,8 @@ async def all_users(db: AsyncSession = Depends(get_db), admin: User = Depends(ge
         .order_by(User.is_admin.desc(), User.id)
     )).all()
     return [
-        AdminUser(id=u.id, email=u.email, full_name=u.full_name, is_admin=bool(u.is_admin), orders=n)
+        AdminUser(id=u.id, email=u.email, full_name=u.full_name, is_admin=bool(u.is_admin),
+                  is_developer=bool(u.is_developer), orders=n)
         for u, n in rows
     ]
 
@@ -139,15 +141,17 @@ async def set_role(
     user_id: int,
     body: RoleUpdate,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(get_current_admin),
+    developer: User = Depends(get_current_developer),
 ):
-    """Make someone an admin, or take it away. You can't change your own role,
-    so the store can never lock itself out by removing its last admin."""
-    if user_id == admin.id:
+    """Make someone an admin, or take it away (developer only). You can't change your
+    own role, so the store can never lock itself out."""
+    if user_id == developer.id:
         raise HTTPException(status_code=400, detail="You can't change your own role")
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    if user.is_developer:
+        raise HTTPException(status_code=400, detail="A developer's role can't be changed here")
     user.is_admin = body.is_admin
     await db.commit()
     n = (await db.execute(

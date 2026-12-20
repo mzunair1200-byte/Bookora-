@@ -8,6 +8,7 @@ import { getBookDetail } from '../api/books';
 import BookStage from '../components/BookStage';
 import { CartContext } from '../context/CartContext';
 import { colors, radius, space, type, spring } from '../theme';
+import SageMark from '../components/SageMark';
 
 /** Fade/slide-in helper so each section arrives a beat after the previous one. */
 const Enter = ({ delay = 0, children, style }) => (
@@ -111,7 +112,7 @@ export default function BookDetailScreen({ route, navigation }) {
 
             <Enter delay={320}>
               <Pressable style={styles.tutorCard} onPress={() => navigation.navigate('Chat')} accessibilityRole="button">
-                <Ionicons name="sparkles" size={18} color={colors.accent} />
+                <SageMark size={28} />
                 <Text style={styles.tutorText}>Questions about this topic? Ask Sage, your AI tutor</Text>
                 <Ionicons name="arrow-forward" size={16} color={colors.ink} />
               </Pressable>

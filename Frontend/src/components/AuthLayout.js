@@ -6,6 +6,7 @@ import { MotiView } from 'moti';
 import { LinearGradient } from 'expo-linear-gradient';
 import Photo from './Photo';
 import Wordmark from './Wordmark';
+import Copyright from './Copyright';
 import { photos } from '../theme/photos';
 import { colors, radius, space, spring } from '../theme';
 
@@ -51,6 +52,7 @@ export default function AuthLayout({ title, subtitle, children }) {
               {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
               <View style={{ marginTop: space.xl }}>{children}</View>
             </MotiView>
+            <Copyright />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

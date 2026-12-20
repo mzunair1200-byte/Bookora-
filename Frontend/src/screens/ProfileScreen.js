@@ -9,6 +9,7 @@ import Input from '../components/Input';
 import { ScreenHeader, Notice } from '../components/ui';
 import { AuthContext } from '../context/AuthContext';
 import { colors, radius, space, shadow, spring, tabular, money } from '../theme';
+import Copyright from '../components/Copyright';
 
 const initials = (user) => (user.full_name || user.email)
   .trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
@@ -120,7 +121,7 @@ export default function ProfileScreen({ navigation }) {
           </MotiView>
           <Text style={styles.name}>{user.full_name || 'Reader'}</Text>
           <Text style={styles.email}>{user.email}</Text>
-          {user.is_admin && <Text style={styles.badge}>Admin</Text>}
+          {user.is_admin && <Text style={styles.badge}>{user.is_developer ? 'Developer' : 'Admin'}</Text>}
         </Enter>
 
         <Enter step={1} style={styles.stats}>
@@ -150,6 +151,7 @@ export default function ProfileScreen({ navigation }) {
         <Enter step={4}>
           <Button title="Log out" type="secondary" onPress={logout} />
         </Enter>
+        <Copyright />
       </ScrollView>
     </SafeAreaView>
   );

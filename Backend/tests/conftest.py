@@ -8,7 +8,6 @@ import os
 # Settings are read at import time, so set them before importing anything from api.*
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("SECRET_KEY", "test-secret")
-os.environ.setdefault("ADMIN_SECRET", "test-admin-secret")
 # Never call Open Library from tests; test_covers.py patches the lookup explicitly
 os.environ.setdefault("COVER_LOOKUP", "false")
 # Dummy keys so the agent modules import; tests never call Groq/Tavily
@@ -18,6 +17,7 @@ os.environ.setdefault("TAVILY_API_KEY", "test-key")
 import httpx
 import pytest_asyncio
 from fastapi import FastAPI
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.pool import StaticPool
 
@@ -27,6 +27,7 @@ from api.auth import router as auth_router
 from api.books import router as book_router
 from api.order import router as order_router
 from api.admin import router as admin_router
+from api.models.user import User
 
 
 @pytest_asyncio.fixture
@@ -49,17 +50,20 @@ async def client():
     app.dependency_overrides[get_db] = override_get_db
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        c.db = Session  # lets tests grant roles, which no endpoint does for a first admin
         yield c
     await engine.dispose()
 
 
-async def register_and_login(client, email="user@example.com", password="password123", admin=False):
+async def register_and_login(client, email="user@example.com", password="password123", admin=False, developer=False):
     """Create a user and return Authorization headers for them."""
     body = {"email": email, "password": password, "full_name": "Test User"}
-    if admin:
-        body["admin_secret"] = "test-admin-secret"
     r = await client.post("/auth/register", json=body)
     assert r.status_code == 200, r.text
+    if admin or developer:
+        async with client.db() as db:
+            await db.execute(update(User).where(User.email == email).values(is_admin=True, is_developer=developer))
+            await db.commit()
     r = await client.post("/auth/login", data={"username": email, "password": password})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

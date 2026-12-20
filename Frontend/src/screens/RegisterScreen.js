@@ -1,7 +1,5 @@
 import React, { useState, useContext } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { AnimatePresence, MotiView } from 'moti';
-import { Ionicons } from '@expo/vector-icons';
 import { registerUser } from '../api/auth';
 import { AuthContext } from '../context/AuthContext';
 import AuthLayout from '../components/AuthLayout';
@@ -17,8 +15,6 @@ export default function RegisterScreen({ navigation }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [adminSecret, setAdminSecret] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,7 +26,7 @@ export default function RegisterScreen({ navigation }) {
     setLoading(true);
     setError('');
     try {
-      await registerUser(email.trim(), password, fullName.trim(), showAdmin ? adminSecret : null);
+      await registerUser(email.trim(), password, fullName.trim());
       await login(email.trim(), password); // straight into the app, no second form
     } catch (e) {
       const detail = e?.response?.data?.detail;
@@ -55,19 +51,6 @@ export default function RegisterScreen({ navigation }) {
         error={null}
       />
 
-      {/* Admin sign-up stays available but tucked away */}
-      <Pressable onPress={() => setShowAdmin((s) => !s)} style={styles.adminToggle} accessibilityRole="button">
-        <Ionicons name={showAdmin ? 'chevron-down' : 'chevron-forward'} size={14} color={colors.inkSoft} />
-        <Text style={styles.adminToggleText}>I have an admin code</Text>
-      </Pressable>
-      <AnimatePresence>
-        {showAdmin && (
-          <MotiView from={{ opacity: 0, translateY: -6 }} animate={{ opacity: 1, translateY: 0 }} exit={{ opacity: 0 }}>
-            <Input label="Admin code" icon="key-outline" placeholder="Code from your administrator" value={adminSecret} onChangeText={setAdminSecret} secureTextEntry />
-          </MotiView>
-        )}
-      </AnimatePresence>
-
       <Button title="Create account" onPress={handleRegister} loading={loading} style={{ marginTop: 8 }} />
 
       <View style={styles.footer}>
@@ -81,8 +64,6 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  adminToggle: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, alignSelf: 'flex-start' },
-  adminToggleText: { color: colors.inkSoft, fontSize: 13, fontWeight: '600', marginLeft: 4 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' },
   footerText: { color: colors.inkSoft, fontSize: 14 },
   footerLink: { color: colors.accentDeep, fontSize: 14, fontWeight: '800' },
