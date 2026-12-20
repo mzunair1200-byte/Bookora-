@@ -21,9 +21,9 @@ class LLM_tutor_agent:
         self.model_with_tools = None
 
     @asynccontextmanager
-    async def setup_tools(self, path: str):
+    async def setup_tools(self):
         print("Connecting to MCP Server...")
-        async with self.mcp_client.connect_to_server(path) as tools:
+        async with self.mcp_client.connect_to_server() as tools:
             formatted_tools = [
                 {
                     "name": tool.name,

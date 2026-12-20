@@ -7,15 +7,13 @@ from ai_agent.Agent.tutor_agent import LLM_tutor_agent
 from ai_agent.Agent import config
 from ai_agent.Agent.history import format_history, tool_text
 
-server_path = str(config.MCP_SERVER_SCRIPT_PATH)
-
 llm = LLM_tutor_agent(config.GROQ_API_KEY)
 
 # Wrapped the await call in a function to be executed in main.py
 @asynccontextmanager
 
 async def init_llm_tools():
-    async with llm.setup_tools(server_path):
+    async with llm.setup_tools():
         yield
 
 def planner(state: Agent_state) -> dict:
