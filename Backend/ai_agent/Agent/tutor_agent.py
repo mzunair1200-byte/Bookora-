@@ -1,5 +1,5 @@
 from typing import List
-from groq import RateLimitError
+from groq import APIConnectionError, BadRequestError, InternalServerError, RateLimitError
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
 
@@ -20,7 +20,7 @@ class LLM_tutor_agent:
                 max_retries=max_retries,
             )
 
-        # No retries on the main model: when it is rate limited, switch straight to the backup
+        # No retries on the main model: when it fails, switch straight to the backup
         self.chat_model = chat(config.GROQ_MODEL, max_retries=0)
         self.fallback_model = chat(config.GROQ_FALLBACK_MODEL, max_retries=1)
         self.structured_llm = self._structured(TutorResponse)
@@ -28,10 +28,14 @@ class LLM_tutor_agent:
         self.model_with_tools = None
 
     def _structured(self, schema):
-        """A model that answers as `schema`, moving to the backup model on a rate limit."""
+        """A model that answers as `schema`, moving to the backup model if the main one fails.
+
+        BadRequestError covers Groq's "tool_use_failed": the model replied in plain text
+        instead of the requested format. APIConnectionError includes timeouts.
+        """
         return self.chat_model.with_structured_output(schema).with_fallbacks(
             [self.fallback_model.with_structured_output(schema)],
-            exceptions_to_handle=(RateLimitError,),
+            exceptions_to_handle=(RateLimitError, BadRequestError, InternalServerError, APIConnectionError),
         )
 
     @asynccontextmanager
