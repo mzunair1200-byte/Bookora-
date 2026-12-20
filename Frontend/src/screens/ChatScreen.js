@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getWsUrl, getToken } from '../api/client';
 import { getItem, setItem, removeItem } from '../api/storage';
 import { AuthContext } from '../context/AuthContext';
-import { ScreenHeader, IconButton } from '../components/ui';
+import { ScreenHeader, IconButton, Notice } from '../components/ui';
 import RichText from '../components/RichText';
 import SageMark from '../components/SageMark';
 import { colors, radius, space, tabular, easeOut } from '../theme';
@@ -37,6 +37,13 @@ const newId = () => `${Date.now()}-${nextId++}`;
 //   { kind: 'user' | 'ai', text, followUps? }   chat bubbles
 //   { kind: 'status', text }                    "Searching..." line while the tutor works (replaced as it updates)
 //   { kind: 'error', text }                     the tutor failed this turn (with a Retry)
+/** "tomorrow at 5:00 AM", in the reader's own time zone. */
+function unlockTime(iso) {
+  const at = new Date(iso);
+  const day = at.toDateString() === new Date().toDateString() ? 'today' : 'tomorrow';
+  return `${day} at ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 export default function ChatScreen({ navigation }) {
   const { user, logout } = useContext(AuthContext);
   const [messages, setMessages] = useState([]);
@@ -46,6 +53,7 @@ export default function ChatScreen({ navigation }) {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [waiting, setWaiting] = useState(false);   // a question is in flight
   const [banner, setBanner] = useState('');
+  const [lockedUntil, setLockedUntil] = useState(null); // ISO time; set once today's messages are used up
   const ws = useRef(null);
   const retry = useRef({ attempt: 0, timer: null, stopped: false });
   const lastQuestion = useRef('');
@@ -61,6 +69,11 @@ export default function ChatScreen({ navigation }) {
       // Redraw saved history from the server (it is the source of truth)
       setMessages((data.history || []).map((m) => ({ id: newId(), kind: m.role, text: m.text })));
       setHistoryLoaded(true);
+      setWaiting(false);
+      setLockedUntil(data.locked_until || null);
+    } else if (data.type === 'locked') {
+      setMessages((prev) => prev.filter((m) => m.kind !== 'status'));
+      setLockedUntil(data.until);
       setWaiting(false);
     } else if (data.type === 'status') {
       setMessages((prev) => {
@@ -145,7 +158,7 @@ export default function ChatScreen({ navigation }) {
 
   const sendMessage = (text = inputText) => {
     const clean = text.trim();
-    if (!clean || !isConnected || waiting || !ws.current) return;
+    if (!clean || !isConnected || locked || waiting || !ws.current) return;
     ws.current.send(clean);
     lastQuestion.current = clean;
     setWaiting(true);
@@ -153,9 +166,17 @@ export default function ChatScreen({ navigation }) {
     if (text === inputText) setInputText('');
   };
 
+  const locked = !!lockedUntil;
+  // Unlock on its own if the screen is still open when the limit resets
+  useEffect(() => {
+    if (!lockedUntil) return undefined;
+    const timer = setTimeout(() => setLockedUntil(null), Math.max(0, new Date(lockedUntil) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [lockedUntil]);
+
   // Retry a failed turn: drop the error notice and ask the same question again
   const retryLast = () => {
-    if (!lastQuestion.current || !isConnected || waiting) return;
+    if (!lastQuestion.current || !isConnected || locked || waiting) return;
     setMessages((prev) => prev.filter((m) => m.kind !== 'error'));
     ws.current.send(lastQuestion.current);
     setWaiting(true);
@@ -189,7 +210,7 @@ export default function ChatScreen({ navigation }) {
   useEffect(() => { if (!inputText) setInputHeight(44); }, [inputText]);
 
   const lastAiIndex = messages.map((m) => m.kind).lastIndexOf('ai');
-  const canSend = !!inputText.trim() && isConnected && !waiting;
+  const canSend = !!inputText.trim() && isConnected && !waiting && !locked;
   const state = isConnected ? 'online' : expired ? 'expired' : banner ? 'reconnecting' : 'connecting';
   const STATE_TEXT = { online: waiting ? 'Thinking…' : 'Online', connecting: 'Connecting…', reconnecting: 'Reconnecting…', expired: 'Signed out' };
 
@@ -234,7 +255,7 @@ export default function ChatScreen({ navigation }) {
           {!isUser && (
             <View style={styles.tools}>
               {index === lastAiIndex && !waiting && STUDY.map((s) => (
-                <Tool key={s.label} icon={s.icon} label={s.label} onPress={() => sendMessage(s.ask)} disabled={!isConnected} />
+                <Tool key={s.label} icon={s.icon} label={s.label} onPress={() => sendMessage(s.ask)} disabled={!isConnected || locked} />
               ))}
               {Platform.OS === 'web' && <CopyTool text={item.text} />}
             </View>
@@ -242,7 +263,7 @@ export default function ChatScreen({ navigation }) {
           {showChips && (
             <View style={styles.chipRow}>
               {item.followUps.map((q, i) => (
-                <Chip key={q} text={q} delay={i * 40} onPress={() => sendMessage(q)} disabled={!isConnected} />
+                <Chip key={q} text={q} delay={i * 40} onPress={() => sendMessage(q)} disabled={!isConnected || locked} />
               ))}
             </View>
           )}
@@ -299,17 +320,23 @@ export default function ChatScreen({ navigation }) {
           contentContainerStyle={[styles.messageList, messages.length === 0 && styles.messageListEmpty]}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
-            historyLoaded ? <Welcome name={user?.full_name?.split(' ')[0]} onPick={sendMessage} disabled={!isConnected} /> : null
+            historyLoaded ? <Welcome name={user?.full_name?.split(' ')[0]} onPick={sendMessage} disabled={!isConnected || locked} /> : null
           }
         />
 
         <View style={styles.composerWrap}>
-          <View style={styles.composer}>
+          {locked && (
+            <Notice icon="lock-closed" style={styles.lock}>
+              You’ve reached your message limit. Sage unlocks {unlockTime(lockedUntil)}.
+            </Notice>
+          )}
+          <View style={[styles.composer, locked && styles.composerLocked]}>
             <TextInput
               style={[styles.input, Platform.OS === 'web' && styles.inputWeb, { height: inputHeight }]}
               onContentSizeChange={(e) => setInputHeight(Math.max(44, Math.min(132, Math.ceil(e.nativeEvent.contentSize.height))))}
               numberOfLines={1}
-              placeholder={isConnected ? 'Ask Sage anything…' : 'Connecting…'}
+              placeholder={locked ? 'Chat locked' : isConnected ? 'Ask Sage anything…' : 'Connecting…'}
+              editable={!locked}
               placeholderTextColor={colors.inkMuted}
               value={inputText}
               onChangeText={setInputText}
@@ -512,6 +539,8 @@ const styles = StyleSheet.create({
   toolActive: { backgroundColor: '#EBE6DD' },
   toolText: { fontSize: 13, fontWeight: '700', color: colors.inkSoft },
 
+  lock: { marginBottom: space.sm },
+  composerLocked: { opacity: 0.55 },
   composerWrap: { ...COLUMN, paddingHorizontal: space.lg, paddingBottom: space.lg, paddingTop: space.sm },
   composer: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: colors.card, borderRadius: 26, borderWidth: 1, borderColor: colors.line, paddingLeft: space.lg, padding: 5 },
   input: { flex: 1, fontSize: 16, lineHeight: 22, color: colors.ink, minHeight: 44, maxHeight: 132, paddingTop: 11, paddingBottom: 11 },

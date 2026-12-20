@@ -6,12 +6,15 @@ from contextlib import asynccontextmanager
 
 import aiosqlite
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from groq import RateLimitError
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from ai_agent.Agent.graph_setup import graph
 from ai_agent.Agent import config as agent_config
 from ai_agent.Agent.history import reply_text
+from api.chat_limit import is_locked, refund_question, resets_at, take_question
+from api.core.config import settings
 from api.core.dependences import get_user_from_token
 from api.db.session import AsyncSessionLocal
 
@@ -20,6 +23,7 @@ router = APIRouter()
 AUTH_TIMEOUT_SECONDS = 10
 MAX_MESSAGE_CHARS = 2000
 WS_UNAUTHORIZED = 4401  # custom close code: bad/missing token, the client should NOT auto-retry
+LLM_LIMIT_MESSAGE = "Developer limit reached. Please try again in a few minutes."
 THREAD_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -111,8 +115,14 @@ async def websocket_endpoint(websocket: WebSocket):
             app = graph.compile(checkpointer=checkpointer)
 
             state = await app.aget_state(config)
+            limited = settings.CHAT_DAILY_LIMIT > 0 and not user.is_developer
+            locked = False
+            if limited:
+                async with AsyncSessionLocal() as db:
+                    locked = await is_locked(db, user.id, settings.CHAT_DAILY_LIMIT)
             await websocket.send_json({
                 "type": "connection_established",
+                "locked_until": resets_at() if locked else None,
                 "thread_id": thread_id,
                 "history": _history((state.values or {}).get("message", [])),
             })
@@ -128,16 +138,31 @@ async def websocket_endpoint(websocket: WebSocket):
                     })
                     continue
 
+                if limited:
+                    async with AsyncSessionLocal() as db:
+                        allowed = await take_question(db, user.id, settings.CHAT_DAILY_LIMIT)
+                    if not allowed:
+                        await websocket.send_json({"type": "locked", "until": resets_at()})
+                        continue
+
                 try:
                     await _run_turn(app, config, user_query, websocket)
+                    if limited:
+                        async with AsyncSessionLocal() as db:
+                            if await is_locked(db, user.id, settings.CHAT_DAILY_LIMIT):
+                                await websocket.send_json({"type": "locked", "until": resets_at()})
                 except WebSocketDisconnect:
                     raise
                 except Exception as e:
                     # An LLM/search failure shouldn't kill the whole chat session
                     print(f"Agent error in thread {thread_id}: {e!r}")
+                    if limited:
+                        async with AsyncSessionLocal() as db:
+                            await refund_question(db, user.id)
                     await websocket.send_json({
                         "type": "error",
-                        "message": "Sage ran into a problem. Please try again.",
+                        "message": LLM_LIMIT_MESSAGE if isinstance(e, RateLimitError)
+                        else "Sage ran into a problem. Please try again.",
                     })
 
     except WebSocketDisconnect:

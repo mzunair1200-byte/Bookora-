@@ -26,6 +26,8 @@ TAVILY_API_KEY = _required_env("TAVILY_API_KEY")
 
 # --- LLM settings ---
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+# Groq counts limits per model, so a second model keeps Sage answering when the first is used up
+GROQ_FALLBACK_MODEL = os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-20b")
 GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.5"))
 GROQ_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "2048"))
 

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
+    CHAT_DAILY_LIMIT: int = 3  # tutor questions per user per day (UTC); 0 = no limit. Developers are exempt
     SQL_ECHO: bool = False  # set SQL_ECHO=true in .env to log every SQL statement
     COVER_LOOKUP: bool = True  # look up missing book covers on Open Library
 
